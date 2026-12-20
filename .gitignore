@@ -10,6 +10,9 @@ dist-ssr
 .env.*
 !.env.example
 
+# Local Supabase CLI temp state (keep config.toml, migrations/, and functions/ tracked)
+supabase/.temp/
+
 # Logs
 *.log
 npm-debug.log*

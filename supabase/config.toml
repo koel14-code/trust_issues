@@ -1,0 +1,51 @@
+# Supabase CLI configuration for TRUST ISSUES (7-function architecture)
+# Source of truth for Edge Functions: backend/functions/ & backend/shared/
+# Run backend/scripts/prepare-supabase-deploy.ps1 before deploying functions.
+
+project_id = "trust_issues"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+
+# All 7 Edge Functions use verify_jwt = false because players are zero-login and
+# authenticate via custom server-validated `x-player-token` headers (SHA-256 hashed
+# in `room_players.session_token_hash`), NOT Supabase Auth user JWTs.
+#
+# Server-side `authenticatePlayer()` checks remain strictly enforced on all 5
+# protected endpoints: room-action, start-game, submit-alibi, submit-vote, reveal-results.
+
+[functions.create-room]
+verify_jwt = false
+
+[functions.join-room]
+verify_jwt = false
+
+[functions.room-action]
+verify_jwt = false
+
+[functions.start-game]
+verify_jwt = false
+
+[functions.submit-alibi]
+verify_jwt = false
+
+[functions.submit-vote]
+verify_jwt = false
+
+[functions.reveal-results]
+verify_jwt = false
