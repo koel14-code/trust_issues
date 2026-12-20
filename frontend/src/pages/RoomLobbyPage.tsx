@@ -525,8 +525,8 @@ export function RoomLobbyPage() {
 
               <p className="mt-3 text-sm leading-relaxed text-ink-muted">
                 {players.length < 3
-                  ? `Waiting for ${3 - players.length} more suspect${3 - players.length === 1 ? '' : 's'} before the 60-second investigation can begin.`
-                  : 'Enough suspects have gathered. Ready to start the 60-second round.'}
+                  ? `Waiting for ${3 - players.length} more suspect${3 - players.length === 1 ? '' : 's'} before the investigation can begin.`
+                  : 'Enough suspects have gathered. Ready to start the round (60s for alibis).'}
               </p>
 
               <div className="mt-6">

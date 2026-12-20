@@ -1,7 +1,4 @@
-import {
-  getPhaseTiming,
-  isWithinDeadline,
-} from '../_shared_domain/game-engine/phases.ts';
+import { isWithinDeadline } from '../_shared_domain/game-engine/phases.ts';
 import type { SubmitAlibiResponse } from '../_shared_domain/types/game.ts';
 import {
   PHASE_DEADLINE_GRACE_MS,
@@ -21,7 +18,6 @@ import { broadcastPublicRoomEvent } from '../_shared/realtime.ts';
 import {
   countRoundAlibis,
   countRoundParticipants,
-  forceAdvanceToPhase,
   isPlayerRoundParticipant,
   syncAndAdvanceRoomPhase,
 } from '../_shared/roomState.ts';
@@ -116,17 +112,8 @@ Deno.serve(async (req: Request) => {
       serverTime: submittedAt,
     });
 
-    let phaseAdvanced = false;
-    if (totalPlayers > 0 && alibiCount >= totalPlayers) {
-      const investigationTiming = getPhaseTiming('investigation');
-      room = await forceAdvanceToPhase(
-        supabase,
-        room,
-        'investigation',
-        investigationTiming?.durationSeconds ?? 15,
-      );
-      phaseAdvanced = true;
-    }
+    // Keep the scheduled alibi window even when every player has already submitted.
+    const phaseAdvanced = false;
 
     const response: SubmitAlibiResponse = {
       submittedAt,

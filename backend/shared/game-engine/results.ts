@@ -116,3 +116,19 @@ export function calculateRoundResults(input: CalculateRoundResultsInput): RoundR
     reason,
   };
 }
+
+/** Culprit team wins on a wrong conviction and on any tie or missed vote. */
+export function culpritTeamWon(outcome: RoundOutcome): boolean {
+  return outcome === 'culprit-wins' || outcome === 'tie-culprit-escapes';
+}
+
+/**
+ * Personal result from the locked server outcome.
+ * The culprit wins only when the culprit team wins; everyone else wins only on `group-wins`.
+ */
+export function didPlayerWinRound(playerId: string, results: RoundResults): boolean {
+  if (playerId === results.culpritPlayerId) {
+    return culpritTeamWon(results.outcome);
+  }
+  return results.outcome === 'group-wins';
+}

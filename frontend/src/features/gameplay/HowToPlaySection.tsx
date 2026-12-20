@@ -63,14 +63,14 @@ export function HowToPlaySection() {
           ))}
         </div>
 
-        {/* 60-second round timeline strip */}
+        {/* Live round timeline strip */}
         <div className="mt-12">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="font-display text-base font-semibold text-white">
-              Target 60-second round flow
+              Live round flow (3m 20s)
             </h3>
             <span className="text-xs text-ink-dim">
-              Planned phase pacing — not yet enforced by live timer
+              Server-enforced deadlines · 60s alibi writing phase
             </span>
           </div>
 

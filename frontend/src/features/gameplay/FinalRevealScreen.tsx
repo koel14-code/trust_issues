@@ -4,6 +4,7 @@ import type {
   PublicPlayerView,
   RoundResults,
 } from '../../../../backend/shared/types/game.ts';
+import { culpritTeamWon, didPlayerWinRound } from '../../../../backend/shared/game-engine/results.ts';
 import { GlitchText } from '../../components/motion/GlitchText';
 import { InkBrushWipe } from '../../components/motion/InkBrushWipe';
 import { Badge } from '../../components/ui/Badge';
@@ -16,6 +17,7 @@ interface FinalRevealScreenProps {
   roundKey: string;
   players: PublicPlayerView[];
   results: RoundResults;
+  viewerPlayerId: string;
   isHost: boolean;
   submitting: boolean;
   onPlayAgain: () => void;
@@ -29,12 +31,15 @@ export function FinalRevealScreen({
   roundKey,
   players,
   results,
+  viewerPlayerId,
   isHost,
   submitting,
   onPlayAgain,
 }: FinalRevealScreenProps) {
   const shouldReduceMotion = useReducedMotion();
   const groupWon = results.outcome === 'group-wins';
+  const youWon = didPlayerWinRound(viewerPlayerId, results);
+  const culpritTeamWonRound = culpritTeamWon(results.outcome);
   const maxVotes = Math.max(1, ...Object.values(results.voteCounts), 0);
   const culpritPlayerIdx = players.findIndex((p) => p.id === results.culpritPlayerId);
   const culpritVariant = (Math.max(0, culpritPlayerIdx) % 5) as 0 | 1 | 2 | 3 | 4;
@@ -168,14 +173,25 @@ export function FinalRevealScreen({
             initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: d(0.28), delay: d(0.46), ease: EASE_OUT_EXPO }}
-            className="mt-7 flex flex-col items-center gap-2.5"
+            className="mt-7 flex flex-col items-center gap-3"
           >
-            <Badge tone={groupWon ? 'lime' : 'red'} className="px-3.5 py-1 text-xs">
+            <p
+              className={cn(
+                'font-noir text-5xl font-extrabold leading-none tracking-[0.04em] uppercase sm:text-6xl',
+                youWon ? 'text-lime-neon' : 'text-red-soft',
+              )}
+            >
+              {youWon ? 'YOU WON!' : 'YOU LOST'}
+            </p>
+            <Badge tone={culpritTeamWonRound ? 'red' : 'lime'} className="px-3.5 py-1 text-xs">
               {groupWon ? (
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
                 <Fingerprint className="h-3.5 w-3.5" aria-hidden="true" />
               )}
+              Winning team: {culpritTeamWonRound ? 'Culprit' : 'Innocents'}
+            </Badge>
+            <Badge tone={groupWon ? 'lime' : 'red'} className="px-3.5 py-1 text-xs">
               {outcomeTitle}
             </Badge>
             <p className="max-w-lg text-sm leading-relaxed text-ink-muted">
@@ -233,7 +249,7 @@ export function FinalRevealScreen({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
           <h3 className="inline-flex items-center gap-2 font-display text-xs font-bold tracking-[0.14em] text-ink uppercase">
             <Vote className="h-4 w-4 text-red-soft" aria-hidden="true" />
-            Final Vote Tally
+            Roles and Final Vote Tally
           </h3>
           <span className="font-display text-xs font-semibold tabular-nums text-ink-dim">
             {results.votes.length} / {players.length} vote{results.votes.length === 1 ? '' : 's'} cast
@@ -269,6 +285,9 @@ export function FinalRevealScreen({
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate font-display text-sm font-bold text-ink">
                           {player.displayName}
+                          {player.id === viewerPlayerId && (
+                            <span className="ml-1.5 text-xs font-normal text-ink-dim">(You)</span>
+                          )}
                         </span>
                         <Badge
                           tone={isCulprit ? 'red' : isDetective ? 'purple' : 'neutral'}

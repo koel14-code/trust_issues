@@ -8,18 +8,20 @@ export interface PhaseTiming {
 }
 
 /**
- * Authoritative 60-second round schedule for the `WHO DID IT?` game mode.
+ * Authoritative round schedule for the `WHO DID IT?` game mode.
+ * Incident reading finishes before alibis open, and alibi writing lasts 60 seconds.
+ * Phases advance only when this clock expires — never because everyone submitted early.
  */
-export const ROUND_DURATION_SECONDS = 60;
-
 export const PHASE_SCHEDULE: readonly PhaseTiming[] = [
-  { id: 'role-reveal', startSecond: 0, endSecond: 5, durationSeconds: 5 },
-  { id: 'incident-reveal', startSecond: 5, endSecond: 15, durationSeconds: 10 },
-  { id: 'alibi-submission', startSecond: 15, endSecond: 30, durationSeconds: 15 },
-  { id: 'investigation', startSecond: 30, endSecond: 45, durationSeconds: 15 },
-  { id: 'voting', startSecond: 45, endSecond: 55, durationSeconds: 10 },
-  { id: 'final-reveal', startSecond: 55, endSecond: 60, durationSeconds: 5 },
+  { id: 'role-reveal', startSecond: 0, endSecond: 15, durationSeconds: 15 },
+  { id: 'incident-reveal', startSecond: 15, endSecond: 45, durationSeconds: 30 },
+  { id: 'alibi-submission', startSecond: 45, endSecond: 105, durationSeconds: 60 },
+  { id: 'investigation', startSecond: 105, endSecond: 150, durationSeconds: 45 },
+  { id: 'voting', startSecond: 150, endSecond: 180, durationSeconds: 30 },
+  { id: 'final-reveal', startSecond: 180, endSecond: 200, durationSeconds: 20 },
 ] as const;
+
+export const ROUND_DURATION_SECONDS = PHASE_SCHEDULE[PHASE_SCHEDULE.length - 1].endSecond;
 
 export interface ResolvedPhase {
   phase: GamePhaseId;
