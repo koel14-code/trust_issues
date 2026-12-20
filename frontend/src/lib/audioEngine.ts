@@ -1,11 +1,14 @@
 /**
- * Procedural Web Audio API sound-design engine for TRUST ISSUES.
+ * Original Web Audio API tactical investigation-thriller soundtrack & SFX engine
+ * for TRUST ISSUES.
  *
- * Identity: Hybrid Cinematic Noir + Psychological Thriller (dark D-minor palette).
- * - 100% original synthesized audio (zero CDN requests, zero copyrighted samples, zero deps).
- * - Sound is OFF by default (`muted: true`) for new users; persisted in localStorage.
- * - Never throws on unsupported browsers or autoplay blocks; never delays gameplay.
- * - Strictly client-side (never exposes roles/clues across Realtime or database).
+ * Identity: High-stakes crime-investigation thriller (D harmonic minor / Phrygian).
+ * - Tempo-synced 16-step rhythmic sequencer (no buzzing static drones, no sleepy spa music).
+ * - Layers: plucked dark synth bass, tight cinematic percussion (tom/rim/tick),
+ *   dark bowed string tension, staccato detective piano motifs, metallic evidence pings.
+ * - Bold, clearly audible mix with smooth mastering compression (zero clipping).
+ * - Sound remains OFF by default (`muted: true`); separate Music & Effects levels persisted.
+ * - Strictly client-side (zero backend/DB/Realtime leaks, identical Role Reveal cue for all roles).
  */
 
 export type SoundId =
@@ -22,56 +25,68 @@ export type SoundId =
   | 'phase-role-reveal'
   | 'phase-incident-reveal'
   | 'alibi-submit'
-  | 'clock-tick'
-  | 'vote-tick'
-  | 'vote-tick-urgent'
+  | 'vote-pulse'
+  | 'vote-pulse-urgent'
   | 'vote-submit'
+  | 'final-reveal-riser'
   | 'final-reveal-impact'
   | 'outcome-caught'
-  | 'outcome-escaped';
+  | 'outcome-escaped'
+  | 'outcome-tie';
 
-export type AmbienceId = 'none' | 'landing' | 'lobby' | 'investigation';
+export type AmbienceId = 'none' | 'landing' | 'lobby' | 'investigation' | 'voting';
 
 export interface AudioPreferences {
   muted: boolean;
   sfxVolume: number;
+  /** Controls the background music / soundtrack level. */
   ambienceVolume: number;
+}
+
+export interface AudioSnapshot extends AudioPreferences {
+  /** True when sound is unmuted and the Web AudioContext is actively running. */
+  ready: boolean;
 }
 
 const STORAGE_KEY = 'trust_issues_audio_prefs_v1';
 
 const DEFAULT_PREFS: AudioPreferences = {
-  muted: true, // Sound MUST be OFF by default for new users.
-  sfxVolume: 0.72,
-  ambienceVolume: 0.22,
+  muted: true, // Sound MUST remain OFF by default for new users.
+  sfxVolume: 0.78,
+  ambienceVolume: 0.62,
 };
 
 const COOLDOWN_MS: Partial<Record<SoundId, number>> = {
-  'ui-hover': 95,
-  'ui-click': 60,
-  'type-tick': 65,
+  'ui-hover': 90,
+  'ui-click': 55,
+  'type-tick': 50,
   'copy-confirm': 180,
-  'player-join': 420,
-  'classified-open': 280,
-  'radio-scan': 380,
+  'player-join': 460,
+  'classified-open': 300,
+  'radio-scan': 360,
   'access-granted': 350,
   'start-investigation': 500,
-  'leave-room': 260,
-  'phase-role-reveal': 600,
-  'phase-incident-reveal': 600,
-  'alibi-submit': 300,
-  'clock-tick': 450,
-  'vote-tick': 450,
-  'vote-tick-urgent': 380,
-  'vote-submit': 320,
+  'leave-room': 280,
+  'phase-role-reveal': 650,
+  'phase-incident-reveal': 580,
+  'alibi-submit': 280,
+  'vote-pulse': 450,
+  'vote-pulse-urgent': 360,
+  'vote-submit': 280,
+  'final-reveal-riser': 900,
   'final-reveal-impact': 900,
-  'outcome-caught': 1200,
-  'outcome-escaped': 1200,
+  'outcome-caught': 1400,
+  'outcome-escaped': 1400,
+  'outcome-tie': 1400,
 };
 
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(1, value));
+}
+
+function midiToHz(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
 function loadPreferences(): AudioPreferences {
@@ -101,35 +116,197 @@ function savePreferences(prefs: AudioPreferences): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
   } catch {
-    // Ignore quota / privacy-mode storage errors.
+    // Ignore storage quota / privacy-mode errors.
   }
 }
 
-interface ActiveAmbience {
-  id: Exclude<AmbienceId, 'none'>;
-  gain: GainNode;
-  stop: () => void;
+interface ScoreScene {
+  bpm: number;
+  /** 4-bar chord progression (MIDI notes for dark string bed). */
+  chords: number[][];
+  /** 4-bar 16-step plucked bass ostinato (MIDI note or null). */
+  bassPatterns: Array<Array<number | null>>;
+  /** Low tom/taiko hits per 16-step bar. */
+  kickSteps: number[];
+  /** Crisp tactical rim/percussion hits per 16-step bar. */
+  rimSteps: number[];
+  /** Tight muted hat/tick hits per 16-step bar. */
+  tickSteps: number[];
+  /** Sparse suspenseful piano motifs (step -> MIDI note). */
+  pianoMotifs: Array<Record<number, number>>;
+  bassGain: number;
+  stringGain: number;
+  stringCutoff: number;
+  percGain: number;
+  pianoGain: number;
+  pingChance: number;
 }
 
-type PrefListener = (prefs: AudioPreferences) => void;
+/**
+ * Cohesive D harmonic minor / Phrygian thriller score shared across scenes so
+ * tension escalates naturally from Landing -> Lobby -> Investigation -> Voting.
+ */
+const SCORE_SCENES: Record<Exclude<AmbienceId, 'none'>, ScoreScene> = {
+  // 92 BPM — Dark investigative intrigue ("Something is wrong...")
+  landing: {
+    bpm: 92,
+    chords: [
+      [50, 57, 62, 65], // Dm
+      [46, 53, 57, 62], // Bbmaj7
+      [43, 50, 55, 58], // Gm
+      [45, 52, 55, 61], // A7
+    ],
+    bassPatterns: [
+      [38, null, 38, null, null, null, 41, null, 38, null, null, null, 38, null, 40, null],
+      [34, null, 34, null, null, null, 38, null, 34, null, null, null, 34, null, 36, null],
+      [31, null, 31, null, null, null, 34, null, 31, null, null, null, 33, null, 31, null],
+      [33, null, null, null, 37, null, null, null, 40, null, 37, null, 33, null, 34, null],
+    ],
+    kickSteps: [0, 8, 14],
+    rimSteps: [4, 12],
+    tickSteps: [2, 6, 10, 14],
+    pianoMotifs: [
+      { 0: 74, 6: 73, 12: 69 }, // D5 - C#5 - A4
+      { 2: 65, 10: 64 }, // F4 - E4
+      { 0: 70, 6: 69, 12: 67 }, // Bb4 - A4 - G4
+      { 4: 64, 8: 61, 14: 69 }, // E4 - C#4 - A4
+    ],
+    bassGain: 0.28,
+    stringGain: 0.125,
+    stringCutoff: 880,
+    percGain: 0.22,
+    pianoGain: 0.16,
+    pingChance: 0.55,
+  },
+
+  // 98 BPM — Tactical squad gathering before the case opens
+  lobby: {
+    bpm: 98,
+    chords: [
+      [50, 57, 62, 64], // Dm(add9)
+      [48, 55, 60, 64], // C/E color
+      [46, 53, 57, 62], // Bbmaj7
+      [45, 52, 57, 61], // A7
+    ],
+    bassPatterns: [
+      [38, null, 38, null, 41, null, 38, null, 38, null, 45, null, 38, null, 40, null],
+      [36, null, 36, null, 40, null, 36, null, 36, null, 43, null, 36, null, 38, null],
+      [34, null, 34, null, 38, null, 34, null, 34, null, 41, null, 34, null, 36, null],
+      [33, null, 33, null, 37, null, 33, null, 40, null, 37, null, 33, null, 37, null],
+    ],
+    kickSteps: [0, 6, 10],
+    rimSteps: [4, 12, 15],
+    tickSteps: [2, 6, 8, 10, 14],
+    pianoMotifs: [
+      { 0: 69, 6: 74 },
+      { 2: 72, 10: 67 },
+      { 0: 70, 6: 69, 12: 65 },
+      { 4: 69, 8: 73 },
+    ],
+    bassGain: 0.3,
+    stringGain: 0.115,
+    stringCutoff: 960,
+    percGain: 0.25,
+    pianoGain: 0.15,
+    pingChance: 0.45,
+  },
+
+  // 108 BPM — Peak mystery-solving drive ("Find the lie before time runs out!")
+  investigation: {
+    bpm: 108,
+    chords: [
+      [50, 57, 60, 65], // Dm7
+      [51, 55, 58, 62], // Eb maj7 (Phrygian tension)
+      [43, 50, 55, 58], // Gm
+      [45, 52, 55, 61], // A7
+    ],
+    bassPatterns: [
+      [38, 38, null, 38, 41, null, 38, null, 38, 38, null, 43, 41, null, 40, null],
+      [39, 39, null, 39, 43, null, 39, null, 39, null, 38, null, 39, null, 38, null],
+      [31, 31, null, 31, 34, null, 31, null, 31, 31, null, 38, 34, null, 33, null],
+      [33, 33, null, 37, 40, null, 37, null, 33, null, 37, null, 40, null, 34, null],
+    ],
+    kickSteps: [0, 3, 8, 10],
+    rimSteps: [4, 12, 14],
+    tickSteps: [0, 2, 4, 6, 8, 10, 12, 14],
+    pianoMotifs: [
+      { 0: 74, 3: 75, 6: 74, 12: 69 }, // D5 - Eb5 - D5 - A4
+      { 2: 70, 6: 69, 10: 67, 14: 65 },
+      { 0: 74, 4: 70, 8: 69, 12: 67 },
+      { 0: 69, 4: 67, 8: 65, 12: 61 }, // Unresolved falling to C#4
+    ],
+    bassGain: 0.34,
+    stringGain: 0.14,
+    stringCutoff: 1120,
+    percGain: 0.3,
+    pianoGain: 0.18,
+    pingChance: 0.72,
+  },
+
+  // 118 BPM — High-stakes voting countdown (escalates with `musicTension`)
+  voting: {
+    bpm: 118,
+    chords: [
+      [50, 53, 57, 62], // Dm
+      [43, 46, 50, 55], // Gm/D
+      [46, 50, 53, 58], // Bb
+      [45, 52, 55, 61], // A7b9 pull
+    ],
+    bassPatterns: [
+      [38, null, 38, 38, 41, null, 38, 38, 43, null, 41, null, 38, null, 40, null],
+      [31, null, 31, 31, 34, null, 31, 31, 38, null, 34, null, 31, null, 33, null],
+      [34, null, 34, 34, 38, null, 34, 34, 41, null, 38, null, 34, null, 36, null],
+      [33, 33, 37, null, 40, 37, 33, null, 33, 37, 40, null, 41, null, 40, null],
+    ],
+    kickSteps: [0, 4, 8, 12, 14],
+    rimSteps: [2, 6, 10, 14],
+    tickSteps: [0, 1, 2, 4, 6, 8, 9, 10, 12, 14],
+    pianoMotifs: [
+      { 0: 74, 4: 74, 8: 77, 12: 73 },
+      { 0: 70, 4: 70, 8: 74, 12: 69 },
+      { 0: 74, 4: 73, 8: 70, 12: 69 },
+      { 0: 73, 4: 74, 8: 76, 12: 77 },
+    ],
+    bassGain: 0.36,
+    stringGain: 0.16,
+    stringCutoff: 1320,
+    percGain: 0.34,
+    pianoGain: 0.19,
+    pingChance: 0.5,
+  },
+};
+
+type StateListener = (snapshot: AudioSnapshot) => void;
 
 class NoirAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private sfxGain: GainNode | null = null;
-  private ambienceBus: GainNode | null = null;
+  private musicBus: GainNode | null = null;
+  private musicDuckGain: GainNode | null = null;
   private reverbNode: ConvolverNode | null = null;
-  private reverbSendGain: GainNode | null = null;
+  private sfxReverbSend: GainNode | null = null;
+  private musicReverbSend: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
-  private activeAmbience: ActiveAmbience | null = null;
+
+  private currentMusicScene: Exclude<AmbienceId, 'none'> | null = null;
   private desiredAmbience: AmbienceId = 'none';
+  private musicEnvGain: GainNode | null = null;
+  private stepIndex = 0;
+  private barIndex = 0;
+  private musicTension = 0;
+  private seqTimer: number | null = null;
+  private fadeTimers = new Set<number>();
+  private activeVoices = new Set<() => void>();
+
   private prefs: AudioPreferences = loadPreferences();
   private lastPlayedAt = new Map<SoundId, number>();
   private playedKeys = new Set<string>();
-  private listeners = new Set<PrefListener>();
+  private listeners = new Set<StateListener>();
   private visibilityBound = false;
   private unlockBound = false;
+  private pendingUnlockCleanup: (() => void) | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -144,7 +321,14 @@ class NoirAudioEngine {
     return { ...this.prefs };
   }
 
-  subscribe(listener: PrefListener): () => void {
+  getSnapshot(): AudioSnapshot {
+    return {
+      ...this.prefs,
+      ready: !this.prefs.muted && this.ctx?.state === 'running',
+    };
+  }
+
+  subscribe(listener: StateListener): () => void {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
@@ -152,7 +336,7 @@ class NoirAudioEngine {
   }
 
   private emit(): void {
-    const snapshot = this.getPreferences();
+    const snapshot = this.getSnapshot();
     this.listeners.forEach((listener) => listener(snapshot));
   }
 
@@ -166,14 +350,22 @@ class NoirAudioEngine {
     if (!this.ctx) return;
     try {
       if (document.hidden) {
+        this.stopSequencer();
         if (this.ctx.state === 'running') {
           void this.ctx.suspend().catch(() => {});
         }
       } else if (!this.prefs.muted && this.ctx.state === 'suspended') {
-        void this.ctx.resume().catch(() => {});
+        void this.ctx
+          .resume()
+          .then(() => {
+            if (!this.prefs.muted && this.desiredAmbience !== 'none') {
+              this.startMusicScene(this.desiredAmbience);
+            }
+          })
+          .catch(() => {});
       }
     } catch {
-      // Ignore browser state errors.
+      // Ignore browser state transitions.
     }
   };
 
@@ -183,7 +375,20 @@ class NoirAudioEngine {
     const unlockOnce = () => {
       this.unbindFirstGestureUnlock();
       if (!this.prefs.muted) {
-        void this.ensureUnlocked();
+        const ctx = this.ensureGraph();
+        if (ctx && ctx.state === 'suspended' && !document.hidden) {
+          void ctx
+            .resume()
+            .then(() => {
+              this.emit();
+              if (!this.prefs.muted && this.desiredAmbience !== 'none') {
+                this.startMusicScene(this.desiredAmbience);
+              }
+            })
+            .catch(() => {});
+        } else if (ctx && ctx.state === 'running' && this.desiredAmbience !== 'none') {
+          this.startMusicScene(this.desiredAmbience);
+        }
       }
     };
     window.addEventListener('pointerdown', unlockOnce, { passive: true, once: true });
@@ -193,8 +398,6 @@ class NoirAudioEngine {
       window.removeEventListener('keydown', unlockOnce);
     };
   }
-
-  private pendingUnlockCleanup: (() => void) | null = null;
 
   private unbindFirstGestureUnlock(): void {
     if (this.pendingUnlockCleanup) {
@@ -217,137 +420,205 @@ class NoirAudioEngine {
 
     try {
       const ctx = new Ctor();
+      const now = ctx.currentTime;
+
+      // SFX bus: crisp, bold, punchy with gentle sub-mud & harshness control.
       const sfxGain = ctx.createGain();
-      const ambienceBus = ctx.createGain();
+      const sfxHp = ctx.createBiquadFilter();
+      sfxHp.type = 'highpass';
+      sfxHp.frequency.setValueAtTime(38, now);
+      const sfxLp = ctx.createBiquadFilter();
+      sfxLp.type = 'lowpass';
+      sfxLp.frequency.setValueAtTime(6400, now);
+
+      // Music bus: clear, punchy thriller presence without harsh hiss or mud.
+      const musicBus = ctx.createGain();
+      const musicDuckGain = ctx.createGain();
+      const musicHp = ctx.createBiquadFilter();
+      musicHp.type = 'highpass';
+      musicHp.frequency.setValueAtTime(44, now);
+      const musicLp = ctx.createBiquadFilter();
+      musicLp.type = 'lowpass';
+      musicLp.frequency.setValueAtTime(3800, now);
+
+      // Bold, well-leveled master chain.
       const masterGain = ctx.createGain();
       const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-12, now);
+      compressor.knee.setValueAtTime(16, now);
+      compressor.ratio.setValueAtTime(3.2, now);
+      compressor.attack.setValueAtTime(0.006, now);
+      compressor.release.setValueAtTime(0.16, now);
 
-      // Gentle master limiter keeps dramatic impacts punchy without clipping.
-      compressor.threshold.setValueAtTime(-16, ctx.currentTime);
-      compressor.knee.setValueAtTime(14, ctx.currentTime);
-      compressor.ratio.setValueAtTime(4, ctx.currentTime);
-      compressor.attack.setValueAtTime(0.004, ctx.currentTime);
-      compressor.release.setValueAtTime(0.18, ctx.currentTime);
+      sfxGain.gain.setValueAtTime(this.prefs.sfxVolume, now);
+      musicBus.gain.setValueAtTime(this.prefs.ambienceVolume * 0.95, now);
+      musicDuckGain.gain.setValueAtTime(1, now);
+      masterGain.gain.setValueAtTime(this.prefs.muted ? 0 : 0.88, now);
 
-      sfxGain.gain.setValueAtTime(this.prefs.sfxVolume, ctx.currentTime);
-      ambienceBus.gain.setValueAtTime(this.prefs.ambienceVolume, ctx.currentTime);
-      masterGain.gain.setValueAtTime(this.prefs.muted ? 0 : 0.85, ctx.currentTime);
-
-      // Subtle procedural dark chamber reverb tail (1.4s).
+      // Tight cinematic scoring stage reverb (1.65s controlled tail, zero washiness).
       const reverbNode = ctx.createConvolver();
-      reverbNode.buffer = this.buildChamberImpulse(ctx, 1.4, 2.8);
-      const reverbSendGain = ctx.createGain();
-      reverbSendGain.gain.setValueAtTime(0.28, ctx.currentTime);
+      reverbNode.buffer = this.buildScoringReverb(ctx, 1.65, 2.7);
 
-      sfxGain.connect(masterGain);
-      sfxGain.connect(reverbSendGain);
-      reverbSendGain.connect(reverbNode);
+      const sfxReverbSend = ctx.createGain();
+      sfxReverbSend.gain.setValueAtTime(0.22, now);
+
+      const musicReverbSend = ctx.createGain();
+      musicReverbSend.gain.setValueAtTime(0.3, now);
+
+      sfxGain.connect(sfxHp);
+      sfxHp.connect(sfxLp);
+      sfxLp.connect(masterGain);
+      sfxLp.connect(sfxReverbSend);
+      sfxReverbSend.connect(reverbNode);
+
+      musicBus.connect(musicDuckGain);
+      musicDuckGain.connect(musicHp);
+      musicHp.connect(musicLp);
+      musicLp.connect(masterGain);
+      musicLp.connect(musicReverbSend);
+      musicReverbSend.connect(reverbNode);
+
       reverbNode.connect(masterGain);
-
-      ambienceBus.connect(masterGain);
       masterGain.connect(compressor);
       compressor.connect(ctx.destination);
 
       this.ctx = ctx;
       this.sfxGain = sfxGain;
-      this.ambienceBus = ambienceBus;
+      this.musicBus = musicBus;
+      this.musicDuckGain = musicDuckGain;
       this.masterGain = masterGain;
       this.compressor = compressor;
       this.reverbNode = reverbNode;
-      this.reverbSendGain = reverbSendGain;
-      this.noiseBuffer = this.buildNoiseBuffer(ctx, 2.0);
+      this.sfxReverbSend = sfxReverbSend;
+      this.musicReverbSend = musicReverbSend;
+      this.noiseBuffer = this.buildPercussionNoiseBuffer(ctx, 0.8);
+
+      ctx.onstatechange = () => {
+        this.emit();
+      };
       return ctx;
     } catch {
       return null;
     }
   }
 
-  private buildNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
+  /** Clean crisp noise buffer strictly for short percussive transients & foley (never looped). */
+  private buildPercussionNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
     const length = Math.floor(ctx.sampleRate * seconds);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
-    // Warm pink-ish weighted noise for natural paper/radio/air textures.
-    let b0 = 0;
-    let b1 = 0;
-    let b2 = 0;
+    let smooth = 0;
     for (let i = 0; i < length; i += 1) {
       const white = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + white * 0.029;
-      b1 = 0.985 * b1 + white * 0.032;
-      b2 = 0.95 * b2 + white * 0.048;
-      data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.18) * 1.15));
+      smooth = smooth * 0.42 + white * 0.58;
+      data[i] = Math.max(-1, Math.min(1, smooth));
     }
     return buffer;
   }
 
-  private buildChamberImpulse(ctx: AudioContext, duration: number, decay: number): AudioBuffer {
+  /** Controlled scoring-stage impulse for cinematic depth without muddying the rhythm. */
+  private buildScoringReverb(ctx: AudioContext, duration: number, decay: number): AudioBuffer {
     const length = Math.floor(ctx.sampleRate * duration);
     const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
     for (let channel = 0; channel < 2; channel += 1) {
       const data = buffer.getChannelData(channel);
-      let smooth = 0;
+      let lp = 0;
       for (let i = 0; i < length; i += 1) {
         const t = i / length;
-        const env = Math.pow(1 - t, decay);
+        const env = Math.min(1, t * 40) * Math.pow(1 - t, decay);
         const raw = (Math.random() * 2 - 1) * env;
-        // One-pole lowpass darkens the tail like concrete/wood walls.
-        smooth = smooth * 0.58 + raw * 0.42;
-        data[i] = smooth * 0.72;
+        lp = lp * 0.52 + raw * 0.48;
+        data[i] = lp * 0.72;
       }
     }
     return buffer;
   }
 
-  private async ensureUnlocked(): Promise<AudioContext | null> {
-    if (this.prefs.muted) return null;
-    const ctx = this.ensureGraph();
-    if (!ctx) return null;
-
-    if (ctx.state === 'suspended' && typeof document !== 'undefined' && !document.hidden) {
-      try {
-        await ctx.resume();
-      } catch {
-        return null;
-      }
+  private stopSequencer(): void {
+    if (this.seqTimer !== null) {
+      window.clearTimeout(this.seqTimer);
+      this.seqTimer = null;
     }
+  }
 
-    if (this.desiredAmbience !== 'none' && (!this.activeAmbience || this.activeAmbience.id !== this.desiredAmbience)) {
-      this.startAmbienceInternal(this.desiredAmbience);
-    }
+  private clearFadeTimers(): void {
+    this.fadeTimers.forEach((id) => window.clearTimeout(id));
+    this.fadeTimers.clear();
+  }
 
-    return ctx;
+  private stopAllVoices(): void {
+    const stoppers = Array.from(this.activeVoices);
+    this.activeVoices.clear();
+    stoppers.forEach((stop) => stop());
   }
 
   setMuted(muted: boolean): void {
     if (this.prefs.muted === muted) return;
     this.prefs = { ...this.prefs, muted };
     savePreferences(this.prefs);
-    this.emit();
 
     if (muted) {
       this.unbindFirstGestureUnlock();
+      this.stopSequencer();
+      this.clearFadeTimers();
+      this.stopMusicImmediate();
+      this.stopAllVoices();
       if (this.ctx && this.masterGain) {
         const now = this.ctx.currentTime;
-        this.masterGain.gain.cancelScheduledValues(now);
-        this.masterGain.gain.setTargetAtTime(0, now, 0.045);
+        try {
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setValueAtTime(0, now);
+          if (this.ctx.state === 'running') {
+            void this.ctx.suspend().catch(() => {});
+          }
+        } catch {
+          // Ignore teardown errors.
+        }
       }
-      this.stopAmbienceSmooth();
+      this.emit();
       return;
     }
 
     const ctx = this.ensureGraph();
-    if (!ctx || !this.masterGain) return;
+    if (!ctx || !this.masterGain) {
+      this.emit();
+      return;
+    }
+
     const now = ctx.currentTime;
     this.masterGain.gain.cancelScheduledValues(now);
-    this.masterGain.gain.setTargetAtTime(0.85, now, 0.06);
-    void this.ensureUnlocked().then((unlockedCtx) => {
-      if (unlockedCtx && !this.prefs.muted) {
+    this.masterGain.gain.setValueAtTime(0.88, now);
+    this.musicDuckGain?.gain.cancelScheduledValues(now);
+    this.musicDuckGain?.gain.setValueAtTime(1, now);
+
+    // Call resume() synchronously inside the user gesture for reliable Safari/Chrome unlock.
+    const finalizeUnlock = () => {
+      if (this.prefs.muted) return;
+      this.emit();
+      if (ctx.state === 'running') {
         this.play('ui-click');
         if (this.desiredAmbience !== 'none') {
-          this.startAmbienceInternal(this.desiredAmbience);
+          this.startMusicScene(this.desiredAmbience);
         }
+      } else {
+        this.bindFirstGestureUnlock();
       }
-    });
+    };
+
+    if (ctx.state === 'running') {
+      finalizeUnlock();
+    } else if (typeof document === 'undefined' || !document.hidden) {
+      this.emit();
+      void ctx
+        .resume()
+        .then(finalizeUnlock)
+        .catch(() => {
+          this.bindFirstGestureUnlock();
+          this.emit();
+        });
+    } else {
+      this.emit();
+    }
   }
 
   toggleMute(): void {
@@ -359,7 +630,7 @@ class NoirAudioEngine {
     this.prefs = { ...this.prefs, sfxVolume: next };
     savePreferences(this.prefs);
     if (this.ctx && this.sfxGain) {
-      this.sfxGain.gain.setTargetAtTime(next, this.ctx.currentTime, 0.03);
+      this.sfxGain.gain.setTargetAtTime(next, this.ctx.currentTime, 0.025);
     }
     this.emit();
   }
@@ -368,16 +639,36 @@ class NoirAudioEngine {
     const next = clamp01(volume);
     this.prefs = { ...this.prefs, ambienceVolume: next };
     savePreferences(this.prefs);
-    if (this.ctx && this.ambienceBus) {
-      this.ambienceBus.gain.setTargetAtTime(next, this.ctx.currentTime, 0.05);
+    if (this.ctx && this.musicBus) {
+      this.musicBus.gain.setTargetAtTime(next * 0.95, this.ctx.currentTime, 0.04);
     }
     this.emit();
+  }
+
+  /** Smoothly escalates rhythmic/harmonic intensity during Voting (0 = calm, 1 = final seconds). */
+  setTension(level: number): void {
+    this.musicTension = clamp01(level);
+  }
+
+  /** Ducks or cuts background music cleanly (e.g., dramatic silence before Final Reveal). */
+  duckMusic(scale: number, durationMs = 140): void {
+    if (!this.ctx || !this.musicDuckGain) return;
+    const now = this.ctx.currentTime;
+    const target = Math.max(0.0001, Math.min(1, scale));
+    const tau = Math.max(0.015, durationMs / 1000 / 3);
+    try {
+      this.musicDuckGain.gain.cancelScheduledValues(now);
+      this.musicDuckGain.gain.setTargetAtTime(target, now, tau);
+    } catch {
+      // Ignore scheduling errors.
+    }
   }
 
   setAmbience(id: AmbienceId): void {
     this.desiredAmbience = id;
     if (id === 'none') {
-      this.stopAmbienceSmooth();
+      this.stopSequencer();
+      this.stopMusicSmooth();
       return;
     }
     if (this.prefs.muted) return;
@@ -385,209 +676,429 @@ class NoirAudioEngine {
       this.bindFirstGestureUnlock();
       return;
     }
-    this.startAmbienceInternal(id);
+    this.startMusicScene(id);
   }
 
-  private stopAmbienceSmooth(): void {
-    const current = this.activeAmbience;
-    if (!current) return;
-    this.activeAmbience = null;
-    if (this.ctx) {
-      const now = this.ctx.currentTime;
+  private stopMusicImmediate(): void {
+    this.currentMusicScene = null;
+    const env = this.musicEnvGain;
+    this.musicEnvGain = null;
+    if (env) {
       try {
-        current.gain.gain.cancelScheduledValues(now);
-        current.gain.gain.setTargetAtTime(0.0001, now, 0.16);
+        env.gain.cancelScheduledValues(0);
+        env.gain.value = 0;
+        env.disconnect();
       } catch {
         // Ignore teardown errors.
       }
-      window.setTimeout(() => current.stop(), 650);
-    } else {
-      current.stop();
     }
   }
 
-  private startAmbienceInternal(id: Exclude<AmbienceId, 'none'>): void {
-    if (this.activeAmbience?.id === id) return;
-    this.stopAmbienceSmooth();
+  private stopMusicSmooth(): void {
+    this.currentMusicScene = null;
+    const env = this.musicEnvGain;
+    this.musicEnvGain = null;
+    if (!env) return;
 
-    const ctx = this.ctx;
-    const bus = this.ambienceBus;
-    if (!ctx || !bus || this.prefs.muted) return;
-
-    const now = ctx.currentTime;
-    const env = ctx.createGain();
-    env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(1, now + 0.9);
-    env.connect(bus);
-
-    const stopCallbacks: Array<() => void> = [];
-
-    try {
-      // Base filtered sub-drone tuned to D1/A1.
-      const oscA = ctx.createOscillator();
-      const oscB = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const lfo = ctx.createOscillator();
-      const lfoGain = ctx.createGain();
-      const toneGain = ctx.createGain();
-
-      oscA.type = 'sawtooth';
-      oscB.type = 'triangle';
-      filter.type = 'lowpass';
-
-      if (id === 'landing') {
-        oscA.frequency.setValueAtTime(36.71, now); // D1
-        oscB.frequency.setValueAtTime(55.0, now); // A1
-        filter.frequency.setValueAtTime(145, now);
-        filter.Q.setValueAtTime(1.1, now);
-        lfo.frequency.setValueAtTime(0.08, now);
-        lfoGain.gain.setValueAtTime(38, now);
-        toneGain.gain.setValueAtTime(0.28, now);
-      } else if (id === 'lobby') {
-        oscA.frequency.setValueAtTime(36.71, now); // D1
-        oscB.frequency.setValueAtTime(43.65, now); // F1
-        filter.frequency.setValueAtTime(125, now);
-        filter.Q.setValueAtTime(0.9, now);
-        lfo.frequency.setValueAtTime(0.06, now);
-        lfoGain.gain.setValueAtTime(24, now);
-        toneGain.gain.setValueAtTime(0.24, now);
-      } else {
-        // Investigation: subtle beating minor-second tension (D1 + Eb1 quiet layer).
-        oscA.frequency.setValueAtTime(36.71, now);
-        oscB.frequency.setValueAtTime(38.89, now);
-        filter.frequency.setValueAtTime(155, now);
-        filter.Q.setValueAtTime(1.6, now);
-        lfo.frequency.setValueAtTime(0.11, now);
-        lfoGain.gain.setValueAtTime(46, now);
-        toneGain.gain.setValueAtTime(0.22, now);
+    if (this.ctx && this.ctx.state === 'running') {
+      const now = this.ctx.currentTime;
+      try {
+        env.gain.cancelScheduledValues(now);
+        env.gain.setTargetAtTime(0.0001, now, 0.22);
+      } catch {
+        // Ignore teardown errors.
       }
-
-      oscA.connect(filter);
-      oscB.connect(filter);
-      lfo.connect(lfoGain);
-      lfoGain.connect(filter.frequency);
-      filter.connect(toneGain);
-      toneGain.connect(env);
-
-      oscA.start(now);
-      oscB.start(now);
-      lfo.start(now);
-      stopCallbacks.push(() => {
-        try {
-          oscA.stop();
-          oscB.stop();
-          lfo.stop();
-          oscA.disconnect();
-          oscB.disconnect();
-          lfo.disconnect();
-          lfoGain.disconnect();
-          filter.disconnect();
-          toneGain.disconnect();
-        } catch {
-          // Ignore double-stop.
-        }
-      });
-
-      // Soft analog room air bed from cached pink-ish noise buffer.
-      if (this.noiseBuffer) {
-        const air = ctx.createBufferSource();
-        air.buffer = this.noiseBuffer;
-        air.loop = true;
-
-        const airFilter = ctx.createBiquadFilter();
-        airFilter.type = 'bandpass';
-        airFilter.frequency.setValueAtTime(id === 'investigation' ? 520 : 320, now);
-        airFilter.Q.setValueAtTime(0.75, now);
-
-        const airGain = ctx.createGain();
-        airGain.gain.setValueAtTime(id === 'investigation' ? 0.085 : 0.055, now);
-
-        air.connect(airFilter);
-        airFilter.connect(airGain);
-        airGain.connect(env);
-        air.start(now);
-
-        stopCallbacks.push(() => {
-          try {
-            air.stop();
-            air.disconnect();
-            airFilter.disconnect();
-            airGain.disconnect();
-          } catch {
-            // Ignore double-stop.
-          }
-        });
-      }
-    } catch {
-      env.disconnect();
-      return;
-    }
-
-    this.activeAmbience = {
-      id,
-      gain: env,
-      stop: () => {
-        stopCallbacks.forEach((fn) => fn());
+      const timerId = window.setTimeout(() => {
+        this.fadeTimers.delete(timerId);
         try {
           env.disconnect();
         } catch {
           // Ignore disconnect errors.
         }
-      },
-    };
+      }, 950);
+      this.fadeTimers.add(timerId);
+    } else {
+      try {
+        env.disconnect();
+      } catch {
+        // Ignore disconnect errors.
+      }
+    }
   }
 
-  /**
-   * Plays a sound effect once per unique key (e.g., round+phase or scene handoff).
-   * Prevents duplicates from React StrictMode, polling + Realtime overlap, and redirects.
-   */
-  playOnce(key: string, id: SoundId): void {
-    if (this.playedKeys.has(key)) return;
+  private startMusicScene(scene: Exclude<AmbienceId, 'none'>): void {
+    if (this.currentMusicScene === scene && this.musicEnvGain && this.seqTimer !== null) {
+      return;
+    }
+    this.stopSequencer();
+    this.stopMusicSmooth();
+
+    const ctx = this.ctx;
+    const bus = this.musicBus;
+    if (!ctx || !bus || this.prefs.muted || ctx.state !== 'running') return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+
+    const now = ctx.currentTime;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(1, now + 0.35);
+    env.connect(bus);
+
+    this.musicDuckGain?.gain.cancelScheduledValues(now);
+    this.musicDuckGain?.gain.setTargetAtTime(1, now, 0.12);
+
+    this.musicEnvGain = env;
+    this.currentMusicScene = scene;
+    // Keep bar phase continuous across scenes so transitions feel like one evolving film score.
+    this.stepIndex = 0;
+
+    const tickStep = () => {
+      if (this.currentMusicScene !== scene || this.prefs.muted || !this.ctx || !this.musicEnvGain) {
+        return;
+      }
+      if (this.ctx.state !== 'running' || (typeof document !== 'undefined' && document.hidden)) {
+        return;
+      }
+
+      const cfg = SCORE_SCENES[scene];
+      const bar = this.barIndex % cfg.chords.length;
+      const step = this.stepIndex;
+      const effectiveBpm = scene === 'voting' ? cfg.bpm + this.musicTension * 12 : cfg.bpm;
+      const stepSec = 60 / effectiveBpm / 4; // 16th note duration
+      const dest = this.musicEnvGain;
+      const tensionBoost = scene === 'voting' ? this.musicTension * 0.32 : 0;
+
+      // 1. Dark bowed string chord swell on beat 1 of each bar
+      if (step === 0) {
+        this.playDarkStrings(
+          this.ctx,
+          dest,
+          cfg.chords[bar],
+          stepSec * 16.5,
+          cfg.stringGain * (1 + tensionBoost * 0.4),
+          cfg.stringCutoff + tensionBoost * 420,
+        );
+      }
+
+      // 2. Plucked dark cinematic synth bass ostinato
+      const bassMidi = cfg.bassPatterns[bar][step];
+      if (bassMidi !== null) {
+        const accent = step % 4 === 0 ? 1.15 : 0.85;
+        this.playSynthBassPluck(
+          this.ctx,
+          dest,
+          midiToHz(bassMidi),
+          cfg.bassGain * accent * (1 + tensionBoost * 0.25),
+          stepSec * 2.1,
+        );
+      }
+
+      // 3. Tight low cinematic percussion (taiko/tom hit + rimshot + tactical tick)
+      if (cfg.kickSteps.includes(step) || (scene === 'voting' && this.musicTension > 0.6 && step === 6)) {
+        this.playCinematicTom(
+          this.ctx,
+          dest,
+          cfg.percGain * (step === 0 ? 1.1 : 0.85),
+        );
+      }
+      if (cfg.rimSteps.includes(step)) {
+        this.playTacticalRim(
+          this.ctx,
+          dest,
+          cfg.percGain * 0.55,
+        );
+      }
+      if (
+        cfg.tickSteps.includes(step) ||
+        (scene === 'voting' && this.musicTension > 0.45 && step % 2 === 1)
+      ) {
+        this.playTacticalTick(
+          this.ctx,
+          dest,
+          cfg.percGain * (step % 4 === 2 ? 0.34 : 0.2),
+        );
+      }
+
+      // 4. Short, suspenseful detective piano motif
+      const pianoMidi = cfg.pianoMotifs[bar][step];
+      if (pianoMidi !== undefined) {
+        this.playThrillerPiano(
+          this.ctx,
+          dest,
+          midiToHz(pianoMidi),
+          cfg.pianoGain,
+          1.35,
+        );
+        // Subtle tense octave stab during Voting final seconds
+        if (scene === 'voting' && this.musicTension > 0.55 && step % 4 === 0) {
+          this.playThrillerPiano(
+            this.ctx,
+            dest,
+            midiToHz(pianoMidi - 12),
+            cfg.pianoGain * 0.65,
+            0.9,
+          );
+        }
+      }
+
+      // 5. Occasional metallic evidence-discovery glint on bar boundary
+      if (step === 10 && Math.random() < cfg.pingChance) {
+        this.playEvidencePing(
+          this.ctx,
+          dest,
+          midiToHz(bar === 3 ? 85 : 81), // C#6 tension on A7, A5 otherwise
+          0.06,
+          1.6,
+        );
+      }
+
+      this.stepIndex += 1;
+      if (this.stepIndex >= 16) {
+        this.stepIndex = 0;
+        this.barIndex += 1;
+      }
+
+      this.seqTimer = window.setTimeout(tickStep, Math.max(85, Math.round(stepSec * 1000)));
+    };
+
+    tickStep();
+  }
+
+  // -------------------------------------------------------------------------
+  // Original Thriller Instrument Synthesis (punchy, rhythmic, non-buzzy)
+  // -------------------------------------------------------------------------
+
+  /** Plucked dark cinematic synth bass — crisp filter snap, tight tail, ZERO continuous buzz. */
+  private playSynthBassPluck(
+    ctx: AudioContext,
+    dest: AudioNode,
+    freq: number,
+    gain: number,
+    durationSec: number,
+  ): void {
+    // Tight punchy body
+    this.playTone(ctx, dest, {
+      type: 'sawtooth',
+      freq,
+      gain: gain * 0.55,
+      attack: 0.006,
+      duration: Math.max(0.14, durationSec),
+      filterFreq: 860,
+      filterEndFreq: 130,
+      Q: 1.8,
+    });
+    // Clean rounded fundamental punch
+    this.playTone(ctx, dest, {
+      type: 'triangle',
+      freq,
+      gain: gain * 0.72,
+      attack: 0.005,
+      duration: Math.max(0.13, durationSec * 0.88),
+      filterFreq: 340,
+      filterEndFreq: 110,
+    });
+  }
+
+  /** Dark bowed orchestral string ensemble pad with dynamic filter expression. */
+  private playDarkStrings(
+    ctx: AudioContext,
+    dest: AudioNode,
+    midiNotes: number[],
+    durationSec: number,
+    gain: number,
+    cutoffHz: number,
+  ): void {
+    const attack = Math.min(0.9, durationSec * 0.24);
+    const release = Math.min(1.4, durationSec * 0.32);
+    const perNote = gain / Math.max(1, midiNotes.length);
+
+    midiNotes.forEach((midi, idx) => {
+      const freq = midiToHz(midi);
+      const detune = (idx % 2 === 0 ? -1 : 1) * (5.5 + idx * 1.1);
+      this.playTone(ctx, dest, {
+        type: 'sawtooth',
+        freq,
+        detune,
+        gain: perNote * 0.78,
+        attack,
+        release,
+        duration: durationSec,
+        filterFreq: Math.max(280, cutoffHz * 0.52),
+        filterEndFreq: cutoffHz,
+        Q: 0.8,
+      });
+      this.playTone(ctx, dest, {
+        type: 'triangle',
+        freq,
+        detune: -detune * 0.65,
+        gain: perNote * 0.5,
+        attack: attack * 1.1,
+        release,
+        duration: durationSec,
+        filterFreq: cutoffHz,
+        Q: 0.5,
+      });
+    });
+  }
+
+  /** Tight low cinematic taiko / tactical tom hit. */
+  private playCinematicTom(ctx: AudioContext, dest: AudioNode, gain: number): void {
+    this.playTone(ctx, dest, {
+      type: 'sine',
+      freq: 138,
+      endFreq: 48,
+      gain,
+      attack: 0.004,
+      duration: 0.28,
+    });
+    this.playNoise(ctx, dest, {
+      gain: gain * 0.32,
+      attack: 0.003,
+      duration: 0.065,
+      filterType: 'lowpass',
+      filterFreq: 520,
+      filterEndFreq: 160,
+    });
+  }
+
+  /** Crisp dark tactical rimshot / percussion hit. */
+  private playTacticalRim(ctx: AudioContext, dest: AudioNode, gain: number): void {
+    this.playNoise(ctx, dest, {
+      gain: gain * 0.8,
+      attack: 0.003,
+      duration: 0.048,
+      filterType: 'bandpass',
+      filterFreq: 1180,
+      filterEndFreq: 680,
+      Q: 1.5,
+    });
+    this.playTone(ctx, dest, {
+      type: 'triangle',
+      freq: 310,
+      endFreq: 160,
+      gain: gain * 0.45,
+      attack: 0.003,
+      duration: 0.055,
+    });
+  }
+
+  /** Tight restrained tactical 8th/16th shaker tick. */
+  private playTacticalTick(ctx: AudioContext, dest: AudioNode, gain: number): void {
+    this.playNoise(ctx, dest, {
+      gain,
+      attack: 0.002,
+      duration: 0.026,
+      filterType: 'bandpass',
+      filterFreq: 3100,
+      Q: 1.6,
+    });
+  }
+
+  /** Sharp, dramatic thriller piano note (clear attack, dark harmonic ring). */
+  private playThrillerPiano(
+    ctx: AudioContext,
+    dest: AudioNode,
+    freq: number,
+    gain: number,
+    durationSec: number,
+    delaySec = 0,
+  ): void {
+    this.playTone(ctx, dest, {
+      type: 'triangle',
+      freq,
+      gain,
+      attack: 0.007,
+      duration: durationSec,
+      delay: delaySec,
+      filterFreq: Math.min(3600, freq * 4.5),
+      filterEndFreq: Math.max(420, freq * 1.25),
+    });
+    this.playTone(ctx, dest, {
+      type: 'sine',
+      freq: freq * 2,
+      gain: gain * 0.28,
+      attack: 0.005,
+      duration: durationSec * 0.42,
+      delay: delaySec,
+    });
+  }
+
+  /** Metallic evidence-discovery glint / clue ping. */
+  private playEvidencePing(
+    ctx: AudioContext,
+    dest: AudioNode,
+    freq: number,
+    gain: number,
+    durationSec: number,
+    delaySec = 0,
+  ): void {
+    this.playTone(ctx, dest, {
+      type: 'sine',
+      freq,
+      gain,
+      attack: 0.005,
+      duration: durationSec,
+      delay: delaySec,
+    });
+    this.playTone(ctx, dest, {
+      type: 'sine',
+      freq: freq * 2.76, // Subtle metallic harmonic ratio
+      gain: gain * 0.26,
+      attack: 0.004,
+      duration: durationSec * 0.45,
+      delay: delaySec,
+    });
+  }
+
+  /** Plays a sound effect once per unique key (never poisons keys when muted). */
+  playOnce(key: string, id: SoundId): boolean {
+    if (this.playedKeys.has(key)) return false;
+    const played = this.play(id);
+    if (!played) return false;
     this.playedKeys.add(key);
-    // Keep memory bounded across long sessions.
     if (this.playedKeys.size > 160) {
       const oldest = this.playedKeys.values().next().value;
       if (typeof oldest === 'string') {
         this.playedKeys.delete(oldest);
       }
     }
-    this.play(id);
+    return true;
   }
 
-  /** Clears a previously fired once-key (e.g., when closing Create Room so reopening plays again). */
   clearKey(key: string): void {
     this.playedKeys.delete(key);
   }
 
-  /** Fire-and-forget sound playback. Safe under mute, autoplay locks, and unsupported browsers. */
-  play(id: SoundId): void {
-    if (this.prefs.muted) return;
-    if (typeof document !== 'undefined' && document.hidden) return;
+  /** Fire-and-forget tactical sound effect. Safe under mute, autoplay locks, and SSR. */
+  play(id: SoundId): boolean {
+    if (this.prefs.muted) return false;
+    if (typeof document !== 'undefined' && document.hidden) return false;
 
     const nowMs = Date.now();
     const cooldown = COOLDOWN_MS[id] ?? 0;
     const last = this.lastPlayedAt.get(id) ?? 0;
-    if (cooldown > 0 && nowMs - last < cooldown) return;
-    this.lastPlayedAt.set(id, nowMs);
+    if (cooldown > 0 && nowMs - last < cooldown) return false;
 
     const ctx = this.ensureGraph();
     const out = this.sfxGain;
-    if (!ctx || !out) return;
+    if (!ctx || !out) return false;
 
     if (ctx.state === 'suspended') {
-      // Attempt gentle resume inside gesture; never block caller.
       void ctx
         .resume()
         .then(() => {
           if (!this.prefs.muted && ctx.state === 'running') {
+            this.lastPlayedAt.set(id, Date.now());
             this.synthesize(ctx, out, id);
           }
         })
         .catch(() => {});
-      return;
+      return false;
     }
 
+    this.lastPlayedAt.set(id, nowMs);
     this.synthesize(ctx, out, id);
+    return true;
   }
 
   private playTone(
@@ -597,8 +1108,10 @@ class NoirAudioEngine {
       type: OscillatorType;
       freq: number;
       endFreq?: number;
+      detune?: number;
       gain: number;
       attack?: number;
+      release?: number;
       duration: number;
       delay?: number;
       filterFreq?: number;
@@ -608,19 +1121,29 @@ class NoirAudioEngine {
     },
   ): void {
     const start = ctx.currentTime + (opts.delay ?? 0);
-    const attack = Math.max(0.002, opts.attack ?? 0.008);
-    const end = start + Math.max(attack + 0.01, opts.duration);
+    const attack = Math.max(0.003, opts.attack ?? 0.008);
+    const duration = Math.max(attack + 0.015, opts.duration);
+    const end = start + duration;
+    const releaseStart = opts.release
+      ? Math.max(start + attack, end - opts.release)
+      : start + attack;
 
     const osc = ctx.createOscillator();
     osc.type = opts.type;
-    osc.frequency.setValueAtTime(Math.max(20, opts.freq), start);
+    osc.frequency.setValueAtTime(Math.max(24, opts.freq), start);
+    if (opts.detune) {
+      osc.detune.setValueAtTime(opts.detune, start);
+    }
     if (opts.endFreq && opts.endFreq !== opts.freq) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.endFreq), end);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(24, opts.endFreq), end);
     }
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, start);
     env.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.gain), start + attack);
+    if (releaseStart > start + attack) {
+      env.gain.setValueAtTime(Math.max(0.0002, opts.gain * 0.9), releaseStart);
+    }
     env.gain.exponentialRampToValueAtTime(0.0001, end);
 
     let lastNode: AudioNode = osc;
@@ -632,7 +1155,7 @@ class NoirAudioEngine {
       filter.Q.setValueAtTime(opts.Q ?? 0.8, start);
       if (opts.filterEndFreq) {
         filter.frequency.exponentialRampToValueAtTime(
-          Math.max(30, opts.filterEndFreq),
+          Math.max(40, opts.filterEndFreq),
           end,
         );
       }
@@ -643,7 +1166,8 @@ class NoirAudioEngine {
     lastNode.connect(env);
     env.connect(dest);
 
-    osc.onended = () => {
+    const cleanup = () => {
+      this.activeVoices.delete(stopVoice);
       try {
         osc.disconnect();
         filter?.disconnect();
@@ -652,8 +1176,20 @@ class NoirAudioEngine {
         // Ignore teardown races.
       }
     };
+
+    const stopVoice = () => {
+      try {
+        osc.stop();
+      } catch {
+        // Ignore already-stopped oscillator.
+      }
+      cleanup();
+    };
+
+    this.activeVoices.add(stopVoice);
+    osc.onended = cleanup;
     osc.start(start);
-    osc.stop(end + 0.02);
+    osc.stop(end + 0.03);
   }
 
   private playNoise(
@@ -668,12 +1204,11 @@ class NoirAudioEngine {
       filterFreq: number;
       filterEndFreq?: number;
       Q?: number;
-      offset?: number;
     },
   ): void {
     if (!this.noiseBuffer) return;
     const start = ctx.currentTime + (opts.delay ?? 0);
-    const attack = Math.max(0.002, opts.attack ?? 0.006);
+    const attack = Math.max(0.002, opts.attack ?? 0.005);
     const end = start + Math.max(attack + 0.01, opts.duration);
 
     const src = ctx.createBufferSource();
@@ -681,12 +1216,12 @@ class NoirAudioEngine {
     src.loop = true;
 
     const filter = ctx.createBiquadFilter();
-    filter.type = opts.filterType ?? 'bandpass';
+    filter.type = opts.filterType ?? 'lowpass';
     filter.frequency.setValueAtTime(opts.filterFreq, start);
-    filter.Q.setValueAtTime(opts.Q ?? 1.2, start);
+    filter.Q.setValueAtTime(opts.Q ?? 1.0, start);
     if (opts.filterEndFreq) {
       filter.frequency.exponentialRampToValueAtTime(
-        Math.max(40, opts.filterEndFreq),
+        Math.max(60, opts.filterEndFreq),
         end,
       );
     }
@@ -700,7 +1235,8 @@ class NoirAudioEngine {
     filter.connect(env);
     env.connect(dest);
 
-    src.onended = () => {
+    const cleanup = () => {
+      this.activeVoices.delete(stopVoice);
       try {
         src.disconnect();
         filter.disconnect();
@@ -710,514 +1246,330 @@ class NoirAudioEngine {
       }
     };
 
-    const offset = opts.offset ?? Math.random() * 0.8;
-    src.start(start, offset);
-    src.stop(end + 0.02);
+    const stopVoice = () => {
+      try {
+        src.stop();
+      } catch {
+        // Ignore already-stopped source.
+      }
+      cleanup();
+    };
+
+    this.activeVoices.add(stopVoice);
+    src.onended = cleanup;
+    src.start(start, Math.random() * 0.45);
+    src.stop(end + 0.025);
   }
 
   private synthesize(ctx: AudioContext, out: AudioNode, id: SoundId): void {
     try {
       switch (id) {
         case 'ui-hover':
-          this.playNoise(ctx, out, {
-            gain: 0.06,
-            duration: 0.038,
-            filterType: 'bandpass',
-            filterFreq: 1900,
-            Q: 3.2,
-          });
+          // Crisp short tactical mechanical hover tick.
           this.playTone(ctx, out, {
             type: 'triangle',
-            freq: 210,
-            endFreq: 135,
-            gain: 0.04,
-            duration: 0.045,
+            freq: 420,
+            endFreq: 210,
+            gain: 0.095,
+            attack: 0.003,
+            duration: 0.04,
+          });
+          this.playNoise(ctx, out, {
+            gain: 0.06,
+            attack: 0.002,
+            duration: 0.02,
+            filterType: 'bandpass',
+            filterFreq: 1850,
+            Q: 1.8,
           });
           break;
 
         case 'ui-click':
-          this.playNoise(ctx, out, {
-            gain: 0.14,
-            duration: 0.035,
-            filterType: 'bandpass',
-            filterFreq: 1450,
-            Q: 2.2,
-          });
           this.playTone(ctx, out, {
             type: 'sine',
-            freq: 185,
-            endFreq: 90,
-            gain: 0.12,
-            duration: 0.065,
+            freq: 260,
+            endFreq: 110,
+            gain: 0.18,
+            attack: 0.003,
+            duration: 0.06,
+          });
+          this.playNoise(ctx, out, {
+            gain: 0.11,
+            attack: 0.002,
+            duration: 0.026,
+            filterType: 'bandpass',
+            filterFreq: 1500,
+            Q: 1.4,
           });
           break;
 
         case 'classified-open':
-          // Soft heavy folder slide + damped metallic latch click.
+          // Noticeable heavy classified dossier slide + brass clasp slam + dark D3 chord.
           this.playNoise(ctx, out, {
-            gain: 0.22,
-            attack: 0.04,
-            duration: 0.28,
-            filterType: 'bandpass',
-            filterFreq: 420,
-            filterEndFreq: 1400,
-            Q: 1.0,
+            gain: 0.3,
+            attack: 0.035,
+            duration: 0.3,
+            filterType: 'lowpass',
+            filterFreq: 380,
+            filterEndFreq: 1250,
+            Q: 0.9,
           });
-          this.playTone(ctx, out, {
-            type: 'triangle',
-            freq: 120,
-            endFreq: 68,
-            gain: 0.16,
-            duration: 0.22,
-            delay: 0.04,
-            filterFreq: 460,
-          });
-          this.playNoise(ctx, out, {
-            gain: 0.13,
-            duration: 0.045,
-            delay: 0.14,
-            filterType: 'bandpass',
-            filterFreq: 2100,
-            Q: 2.8,
-          });
+          this.playCinematicTom(ctx, out, 0.28);
+          this.playDarkStrings(ctx, out, [50, 57, 62], 0.95, 0.13, 920);
+          this.playEvidencePing(ctx, out, midiToHz(74), 0.085, 0.9, 0.08);
           break;
 
         case 'radio-scan':
-          // Analog radio-frequency tuning sweep with subtle carrier hum.
+          // Tactical radio activation click + comm frequency sweep.
           this.playNoise(ctx, out, {
-            gain: 0.16,
-            attack: 0.03,
-            duration: 0.34,
+            gain: 0.18,
+            attack: 0.003,
+            duration: 0.032,
             filterType: 'bandpass',
-            filterFreq: 280,
-            filterEndFreq: 2600,
-            Q: 3.4,
+            filterFreq: 2100,
+            Q: 2.2,
+          });
+          this.playNoise(ctx, out, {
+            gain: 0.17,
+            attack: 0.025,
+            duration: 0.34,
+            delay: 0.025,
+            filterType: 'bandpass',
+            filterFreq: 420,
+            filterEndFreq: 2150,
+            Q: 2.0,
           });
           this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 620,
-            endFreq: 310,
-            gain: 0.045,
-            attack: 0.04,
+            type: 'triangle',
+            freq: 659.25, // E5
+            endFreq: 440.0, // A4 comm lock
+            gain: 0.085,
+            attack: 0.03,
             duration: 0.28,
-            delay: 0.03,
+            delay: 0.05,
+            filterFreq: 1800,
           });
           break;
 
         case 'type-tick': {
-          const jitter = 0.96 + Math.random() * 0.08;
-          this.playNoise(ctx, out, {
-            gain: 0.09,
-            duration: 0.026,
-            filterType: 'bandpass',
-            filterFreq: 1850 * jitter,
-            Q: 3.0,
+          // Bold, crisp, satisfying mechanical keyboard keycap click + thock.
+          const jitter = 0.92 + Math.random() * 0.16;
+          const volJitter = 0.86 + Math.random() * 0.28;
+          this.playTone(ctx, out, {
+            type: 'sine',
+            freq: 245 * jitter,
+            endFreq: 96 * jitter,
+            gain: 0.22 * volJitter,
+            attack: 0.003,
+            duration: 0.034,
           });
           this.playTone(ctx, out, {
             type: 'triangle',
-            freq: 165 * jitter,
-            endFreq: 85 * jitter,
-            gain: 0.055,
-            duration: 0.03,
+            freq: 1120 * jitter,
+            endFreq: 520 * jitter,
+            gain: 0.085 * volJitter,
+            attack: 0.002,
+            duration: 0.014,
+          });
+          this.playNoise(ctx, out, {
+            gain: 0.145 * volJitter,
+            attack: 0.002,
+            duration: 0.02,
+            filterType: 'bandpass',
+            filterFreq: 1680 * jitter,
+            Q: 1.3,
           });
           break;
         }
 
         case 'access-granted':
-          // Restrained mechanical latch + crisp D4 -> A4 clearance tone.
-          this.playNoise(ctx, out, {
-            gain: 0.14,
-            duration: 0.045,
-            filterType: 'bandpass',
-            filterFreq: 1700,
-            Q: 2.4,
-          });
-          this.playTone(ctx, out, {
-            type: 'triangle',
-            freq: 293.66, // D4
-            gain: 0.14,
-            attack: 0.008,
-            duration: 0.22,
-            filterFreq: 1200,
-          });
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 440.0, // A4
-            gain: 0.12,
-            attack: 0.01,
-            duration: 0.34,
-            delay: 0.08,
-          });
+          // Confident tactical lock + sharp D4 -> A4 clearance chord.
+          this.playCinematicTom(ctx, out, 0.22);
+          this.playThrillerPiano(ctx, out, midiToHz(62), 0.2, 0.65, 0.02);
+          this.playThrillerPiano(ctx, out, midiToHz(69), 0.2, 0.85, 0.095);
+          this.playEvidencePing(ctx, out, midiToHz(74), 0.09, 0.95, 0.14);
           break;
 
         case 'player-join':
-          // Soft warm low-mid arrival cue (F3 -> A3).
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 174.61, // F3
-            gain: 0.13,
-            attack: 0.015,
-            duration: 0.24,
-          });
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 220.0, // A3
-            gain: 0.11,
-            attack: 0.015,
-            duration: 0.34,
-            delay: 0.085,
-          });
+          // Crisp, warm tactical arrival cue (F4 -> A4).
+          this.playThrillerPiano(ctx, out, midiToHz(65), 0.18, 0.52);
+          this.playEvidencePing(ctx, out, midiToHz(69), 0.11, 0.8, 0.085);
           break;
 
         case 'copy-confirm':
-          this.playTone(ctx, out, {
-            type: 'triangle',
-            freq: 329.63,
-            gain: 0.09,
-            duration: 0.08,
-            filterFreq: 1400,
-          });
-          this.playTone(ctx, out, {
-            type: 'triangle',
-            freq: 440.0,
-            gain: 0.08,
-            duration: 0.12,
-            delay: 0.055,
-            filterFreq: 1400,
-          });
+          // Crisp double lock tap.
+          this.playThrillerPiano(ctx, out, midiToHz(64), 0.14, 0.22);
+          this.playThrillerPiano(ctx, out, midiToHz(69), 0.14, 0.34, 0.06);
           break;
 
         case 'start-investigation':
+          // Bold thriller launch hit (taiko + dark brassy fifth swell + metallic ring).
+          this.playCinematicTom(ctx, out, 0.42);
           this.playTone(ctx, out, {
             type: 'sine',
-            freq: 92.5,
-            endFreq: 41.2,
-            gain: 0.34,
-            attack: 0.015,
-            duration: 0.65,
+            freq: 110,
+            endFreq: 46,
+            gain: 0.36,
+            attack: 0.012,
+            duration: 0.95,
           });
-          this.playTone(ctx, out, {
-            type: 'sawtooth',
-            freq: 73.42, // D2
-            gain: 0.11,
-            attack: 0.04,
-            duration: 0.58,
-            filterFreq: 260,
-            filterEndFreq: 680,
-          });
-          this.playNoise(ctx, out, {
-            gain: 0.14,
-            attack: 0.02,
-            duration: 0.26,
-            filterType: 'lowpass',
-            filterFreq: 750,
-          });
+          this.playDarkStrings(ctx, out, [50, 57, 62, 65], 1.4, 0.22, 1280);
+          this.playEvidencePing(ctx, out, midiToHz(74), 0.12, 1.35, 0.08);
           break;
 
         case 'leave-room':
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 220,
-            endFreq: 130,
-            gain: 0.12,
-            duration: 0.24,
-          });
-          this.playNoise(ctx, out, {
-            gain: 0.09,
-            duration: 0.05,
-            filterType: 'bandpass',
-            filterFreq: 950,
-            Q: 1.8,
-          });
+          this.playThrillerPiano(ctx, out, midiToHz(57), 0.15, 0.35);
+          this.playThrillerPiano(ctx, out, midiToHz(50), 0.15, 0.5, 0.09);
           break;
 
         case 'phase-role-reveal':
-          // IDENTICAL across Culprit, Detective, and Innocent — zero private-role leak.
+          // IDENTICAL for Culprit, Detective, and Innocent — zero private-role leak!
+          // Deep dramatic boom + dark string sting + unresolved suspense tail.
+          this.playCinematicTom(ctx, out, 0.44);
           this.playTone(ctx, out, {
             type: 'sine',
-            freq: 108,
-            endFreq: 36.71, // D1
-            gain: 0.38,
-            attack: 0.016,
-            duration: 0.92,
+            freq: 122,
+            endFreq: 44,
+            gain: 0.4,
+            attack: 0.014,
+            duration: 1.15,
           });
-          this.playTone(ctx, out, {
-            type: 'triangle',
-            freq: 73.42, // D2
-            gain: 0.16,
-            attack: 0.02,
-            duration: 0.72,
-            filterFreq: 280,
-            filterEndFreq: 95,
-          });
-          this.playNoise(ctx, out, {
-            gain: 0.14,
-            attack: 0.01,
-            duration: 0.32,
-            filterType: 'lowpass',
-            filterFreq: 540,
-            filterEndFreq: 140,
-          });
+          this.playDarkStrings(ctx, out, [50, 53, 57, 64], 1.85, 0.2, 1080);
+          this.playEvidencePing(ctx, out, midiToHz(69), 0.1, 1.5, 0.08);
           break;
 
         case 'phase-incident-reveal':
-          // Heavy evidence dossier slap + crisp paper brush.
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 135,
-            endFreq: 52,
+          // Dramatic evidence-discovery slam + orchestral accent + metallic ping.
+          this.playCinematicTom(ctx, out, 0.36);
+          this.playNoise(ctx, out, {
             gain: 0.28,
-            attack: 0.005,
-            duration: 0.22,
-          });
-          this.playNoise(ctx, out, {
-            gain: 0.26,
             attack: 0.006,
-            duration: 0.14,
-            filterType: 'bandpass',
-            filterFreq: 980,
-            filterEndFreq: 420,
-            Q: 0.9,
+            duration: 0.2,
+            filterType: 'lowpass',
+            filterFreq: 1350,
+            filterEndFreq: 380,
           });
-          this.playNoise(ctx, out, {
-            gain: 0.12,
-            attack: 0.015,
-            duration: 0.24,
-            delay: 0.06,
-            filterType: 'bandpass',
-            filterFreq: 2200,
-            filterEndFreq: 1100,
-            Q: 1.4,
-          });
+          this.playDarkStrings(ctx, out, [50, 57, 63], 1.15, 0.18, 1240);
+          this.playEvidencePing(ctx, out, midiToHz(81), 0.11, 1.2, 0.05);
           break;
 
         case 'alibi-submit':
-          // Authoritative stamp/lock confirmation.
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 155,
-            endFreq: 76,
-            gain: 0.22,
-            duration: 0.15,
-          });
-          this.playNoise(ctx, out, {
-            gain: 0.15,
-            duration: 0.05,
-            filterType: 'bandpass',
-            filterFreq: 1650,
-            Q: 2.0,
-          });
-          this.playTone(ctx, out, {
-            type: 'triangle',
-            freq: 349.23, // F4
-            gain: 0.09,
-            duration: 0.18,
-            delay: 0.06,
-            filterFreq: 1200,
-          });
+          // Authoritative case stamp confirmation.
+          this.playCinematicTom(ctx, out, 0.22);
+          this.playThrillerPiano(ctx, out, midiToHz(65), 0.16, 0.42, 0.03);
+          this.playThrillerPiano(ctx, out, midiToHz(69), 0.15, 0.6, 0.095);
           break;
 
-        case 'clock-tick':
-          // Quiet restrained clockwork escapement tick.
-          this.playNoise(ctx, out, {
-            gain: 0.085,
-            duration: 0.022,
-            filterType: 'bandpass',
-            filterFreq: 2500,
-            Q: 4.5,
-          });
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 520,
-            endFreq: 310,
-            gain: 0.028,
-            duration: 0.028,
-          });
+        case 'vote-pulse':
+          // Punchy rhythmic suspense accent (no buzzing heartbeat).
+          this.playCinematicTom(ctx, out, 0.2);
+          this.playTacticalRim(ctx, out, 0.11);
           break;
 
-        case 'vote-tick':
-          // Tense muffled pulse.
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 82,
-            endFreq: 48,
-            gain: 0.16,
-            duration: 0.14,
-          });
-          this.playNoise(ctx, out, {
-            gain: 0.075,
-            duration: 0.025,
-            filterType: 'bandpass',
-            filterFreq: 2100,
-            Q: 4.0,
-          });
-          break;
-
-        case 'vote-tick-urgent':
-          // Closer, tighter double-pulse near voting deadline.
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 104,
-            endFreq: 56,
-            gain: 0.24,
-            duration: 0.13,
-          });
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 118,
-            endFreq: 60,
-            gain: 0.16,
-            duration: 0.11,
-            delay: 0.16,
-          });
-          this.playNoise(ctx, out, {
-            gain: 0.11,
-            duration: 0.028,
-            filterType: 'bandpass',
-            filterFreq: 2650,
-            Q: 4.2,
-          });
+        case 'vote-pulse-urgent':
+          // High-urgency deadline accent (stronger final-seconds hit + sharp octave piano).
+          this.playCinematicTom(ctx, out, 0.3);
+          this.playThrillerPiano(ctx, out, midiToHz(74), 0.14, 0.32, 0.008);
+          this.playTacticalRim(ctx, out, 0.17);
           break;
 
         case 'vote-submit':
-          // Crisp mechanical chamber lock bolt.
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 170,
-            endFreq: 66,
-            gain: 0.26,
-            duration: 0.17,
-          });
+          // Decisive precision lock + low confirm tone.
+          this.playCinematicTom(ctx, out, 0.3);
           this.playNoise(ctx, out, {
-            gain: 0.2,
+            gain: 0.18,
+            attack: 0.003,
             duration: 0.04,
             filterType: 'bandpass',
-            filterFreq: 1800,
-            Q: 2.5,
+            filterFreq: 1550,
+            Q: 1.5,
+          });
+          this.playThrillerPiano(ctx, out, midiToHz(62), 0.18, 0.55, 0.045);
+          break;
+
+        case 'final-reveal-riser':
+          // Cinematic thriller tension riser sweeping into the reveal impact.
+          this.playTone(ctx, out, {
+            type: 'sawtooth',
+            freq: 73.42, // D2
+            endFreq: 293.66, // D4
+            gain: 0.22,
+            attack: 0.48,
+            duration: 0.62,
+            filterFreq: 220,
+            filterEndFreq: 2400,
+            Q: 1.4,
+          });
+          this.playNoise(ctx, out, {
+            gain: 0.24,
+            attack: 0.44,
+            duration: 0.58,
+            filterType: 'bandpass',
+            filterFreq: 320,
+            filterEndFreq: 3200,
+            Q: 1.2,
           });
           this.playTone(ctx, out, {
             type: 'triangle',
-            freq: 293.66, // D4
-            gain: 0.11,
-            duration: 0.16,
-            delay: 0.055,
-            filterFreq: 1000,
+            freq: 220,
+            endFreq: 440,
+            gain: 0.12,
+            attack: 0.46,
+            duration: 0.6,
           });
           break;
 
         case 'final-reveal-impact':
-          // Highest-priority prestige cinema braam + sub-bass drop.
+          // Powerful prestige-thriller climax boom + orchestral slam + metallic shock.
+          this.playCinematicTom(ctx, out, 0.52);
           this.playTone(ctx, out, {
             type: 'sine',
-            freq: 120,
-            endFreq: 34.65,
-            gain: 0.44,
+            freq: 132,
+            endFreq: 38,
+            gain: 0.48,
             attack: 0.012,
-            duration: 1.45,
+            duration: 1.6,
           });
-          this.playTone(ctx, out, {
-            type: 'sawtooth',
-            freq: 73.42, // D2
-            endFreq: 71.0,
-            gain: 0.16,
-            attack: 0.045,
-            duration: 1.35,
-            filterFreq: 190,
-            filterEndFreq: 760,
-            Q: 1.1,
-          });
-          this.playTone(ctx, out, {
-            type: 'sawtooth',
-            freq: 110.0, // A2 fifth layer
-            gain: 0.11,
-            attack: 0.06,
-            duration: 1.25,
-            filterFreq: 240,
-            filterEndFreq: 620,
-            Q: 0.9,
-          });
+          this.playDarkStrings(ctx, out, [50, 57, 62, 69], 2.1, 0.28, 1520);
           this.playNoise(ctx, out, {
-            gain: 0.24,
+            gain: 0.28,
             attack: 0.008,
-            duration: 0.46,
+            duration: 0.58,
             filterType: 'lowpass',
-            filterFreq: 860,
-            filterEndFreq: 160,
+            filterFreq: 1450,
+            filterEndFreq: 180,
           });
+          this.playEvidencePing(ctx, out, midiToHz(74), 0.14, 1.85, 0.04);
           break;
 
         case 'outcome-caught':
-          // Resolved, dignified noir-victory chord (D major Picardy swell).
-          this.playTone(ctx, out, {
-            type: 'triangle',
-            freq: 146.83, // D3
-            gain: 0.18,
-            attack: 0.06,
-            duration: 1.55,
-            filterFreq: 900,
-            filterEndFreq: 520,
-          });
-          this.playTone(ctx, out, {
-            type: 'triangle',
-            freq: 220.0, // A3
-            gain: 0.15,
-            attack: 0.09,
-            duration: 1.5,
-            delay: 0.08,
-            filterFreq: 1150,
-            filterEndFreq: 680,
-          });
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 293.66, // D4
-            gain: 0.14,
-            attack: 0.1,
-            duration: 1.6,
-            delay: 0.16,
-          });
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 369.99, // F#4 warm triumph resolution
-            gain: 0.13,
-            attack: 0.14,
-            duration: 1.65,
-            delay: 0.24,
-          });
+          // Strong heroic-noir victory resolution (culprit caught!).
+          this.playCinematicTom(ctx, out, 0.36);
+          this.playDarkStrings(ctx, out, [50, 57, 62, 66, 74], 2.8, 0.24, 1680);
+          this.playThrillerPiano(ctx, out, midiToHz(62), 0.24, 1.4, 0.02); // D4
+          this.playThrillerPiano(ctx, out, midiToHz(66), 0.22, 1.5, 0.16); // F#4
+          this.playThrillerPiano(ctx, out, midiToHz(69), 0.24, 1.6, 0.3); // A4
+          this.playThrillerPiano(ctx, out, midiToHz(74), 0.26, 2.1, 0.44); // D5
+          this.playEvidencePing(ctx, out, midiToHz(86), 0.11, 2.2, 0.48);
           break;
 
         case 'outcome-escaped':
-          // Darker descending psychological-thriller sting (F3 -> E3 -> Eb3/D3).
-          this.playTone(ctx, out, {
-            type: 'sawtooth',
-            freq: 174.61, // F3
-            endFreq: 155.56, // Eb3
-            gain: 0.11,
-            attack: 0.07,
-            duration: 1.15,
-            filterFreq: 560,
-            filterEndFreq: 210,
-            Q: 1.4,
-          });
-          this.playTone(ctx, out, {
-            type: 'triangle',
-            freq: 116.54, // Bb2
-            endFreq: 73.42, // D2
-            gain: 0.16,
-            attack: 0.09,
-            duration: 1.5,
-            delay: 0.18,
-            filterFreq: 420,
-            filterEndFreq: 140,
-          });
-          this.playTone(ctx, out, {
-            type: 'sine',
-            freq: 69.3, // C#2 sinister low tension
-            endFreq: 36.71, // D1 sink
-            gain: 0.26,
-            attack: 0.05,
-            duration: 1.75,
-            delay: 0.1,
-          });
+          // Dark unresolved thriller ending (culprit wins — mystery continues!).
+          this.playCinematicTom(ctx, out, 0.32);
+          this.playDarkStrings(ctx, out, [46, 53, 56, 61], 3.0, 0.22, 820);
+          this.playThrillerPiano(ctx, out, midiToHz(65), 0.22, 1.1, 0.04); // F4
+          this.playThrillerPiano(ctx, out, midiToHz(64), 0.22, 1.1, 0.32); // E4
+          this.playThrillerPiano(ctx, out, midiToHz(61), 0.24, 2.2, 0.62); // C#4 unresolved
+          this.playSynthBassPluck(ctx, out, midiToHz(38), 0.34, 1.5); // Deep ominous D2
+          break;
+
+        case 'outcome-tie':
+          // Dramatic unresolved standoff sting (tied vote).
+          this.playCinematicTom(ctx, out, 0.38);
+          this.playDarkStrings(ctx, out, [50, 57, 63], 2.7, 0.23, 1140); // D + A + Eb tritone
+          this.playThrillerPiano(ctx, out, midiToHz(67), 0.21, 1.35, 0.06); // G4
+          this.playEvidencePing(ctx, out, midiToHz(75), 0.14, 2.2, 0.24); // Eb5
+          this.playThrillerPiano(ctx, out, midiToHz(62), 0.19, 1.9, 0.56); // D4 hanging
           break;
       }
     } catch {
@@ -1226,17 +1578,23 @@ class NoirAudioEngine {
   }
 
   dispose(): void {
-    this.stopAmbienceSmooth();
+    this.stopSequencer();
+    this.clearFadeTimers();
+    this.stopMusicImmediate();
+    this.stopAllVoices();
     this.unbindFirstGestureUnlock();
     if (this.visibilityBound && typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.handleVisibilityChange);
       this.visibilityBound = false;
     }
     if (this.ctx) {
+      this.ctx.onstatechange = null;
       try {
         this.sfxGain?.disconnect();
-        this.ambienceBus?.disconnect();
-        this.reverbSendGain?.disconnect();
+        this.musicBus?.disconnect();
+        this.musicDuckGain?.disconnect();
+        this.sfxReverbSend?.disconnect();
+        this.musicReverbSend?.disconnect();
         this.reverbNode?.disconnect();
         this.masterGain?.disconnect();
         this.compressor?.disconnect();

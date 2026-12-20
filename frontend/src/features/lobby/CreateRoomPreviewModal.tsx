@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Loader2, X } from 'lucide-react';
+import { useAudio } from '../../components/common/AudioProvider';
 import { InvestigationBoardBackdrop } from '../../components/common/InvestigationBoardBackdrop';
+import { SoundToggle } from '../../components/common/SoundToggle';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../components/ui/Toast';
@@ -31,6 +33,7 @@ const DISPLAY_NAME_MAX = 24;
 export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModalProps) {
   const navigate = useNavigate();
   const { pushToast } = useToast();
+  const { play, playOnce, clearKey } = useAudio();
   const shouldReduceMotion = useReducedMotion();
 
   const [displayName, setDisplayName] = useState('');
@@ -51,11 +54,14 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!open) {
+    if (open) {
+      playOnce('scene:create-open', 'classified-open');
+    } else {
+      clearKey('scene:create-open');
       setError(null);
       setLoading(false);
     }
-  }, [open]);
+  }, [clearKey, open, playOnce]);
 
   // Accessible modal focus trap, Escape close, scroll lock, and focus restoration.
   useEffect(() => {
@@ -135,6 +141,7 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
 
     try {
       const { data } = await createRoom({ displayName: trimmed });
+      play('access-granted');
       pushToast({
         title: `Case ${data.roomCode} opened`,
         description: 'Share the 6-character code with your friends.',
@@ -190,15 +197,18 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
               {isSupabaseConfigured ? 'Supabase Ready' : 'Not Configured'}
             </span>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close create room screen"
-              className="pressable inline-flex h-11 items-center gap-2 px-3 font-display text-xs font-semibold tracking-[0.12em] text-ink-muted uppercase hover:text-ink cursor-pointer"
-            >
-              <span className="hidden sm:inline">Close</span>
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="flex items-center gap-2">
+              <SoundToggle />
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close create room screen"
+                className="pressable inline-flex h-11 items-center gap-2 px-3 font-display text-xs font-semibold tracking-[0.12em] text-ink-muted uppercase hover:text-ink cursor-pointer"
+              >
+                <span className="hidden sm:inline">Close</span>
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
 
           {/* Transparent classified case-file form floating over the investigation wall */}
@@ -318,6 +328,7 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
                       onFocus={() => setNameFocused(true)}
                       onBlur={() => setNameFocused(false)}
                       onChange={(event) => {
+                        if (event.target.value !== displayName) play('type-tick');
                         setDisplayName(event.target.value);
                         if (error) setError(null);
                       }}
@@ -343,9 +354,8 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
                             : 'bg-[#f4f3ef]/65',
                       )}
                       style={{
-                        transform: `scaleX(${
-                          nameFocused ? Math.max(0.14, aliasProgress) : aliasProgress
-                        })`,
+                        transform: `scaleX(${nameFocused ? Math.max(0.14, aliasProgress) : aliasProgress
+                          })`,
                       }}
                     />
                   </div>

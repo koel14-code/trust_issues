@@ -112,7 +112,7 @@ export function GamePage() {
   const { roomCode: rawCode = '' } = useParams();
   const roomCode = normalizeRoomCode(rawCode) || PREVIEW_ROOM_CODE;
   const navigate = useNavigate();
-  const { play, playOnce, setAmbience } = useAudio();
+  const { play, playOnce, setAmbience, setTension, duckMusic } = useAudio();
   const shouldReduceMotion = useReducedMotion();
   const session = useMemo(() => loadRoomSession(roomCode), [roomCode]);
 
@@ -130,6 +130,8 @@ export function GamePage() {
   const [error, setError] = useState<string | null>(null);
   const advancedForKeyRef = useRef<string | null>(null);
   const lastTickSecondRef = useRef<string | null>(null);
+  const riserTimerRef = useRef<number | null>(null);
+  const revealTimerRef = useRef<number | null>(null);
   const outcomeTimerRef = useRef<number | null>(null);
 
   const isDemoPreview = !session && roomCode === PREVIEW_ROOM_CODE;
@@ -339,29 +341,41 @@ export function GamePage() {
   const phaseAccent = phase ? PHASE_ACCENTS[phase] : 'red';
   const results: RoundResults | null = snapshot?.results ?? null;
 
-  // Cleanup any pending outcome sting timer on unmount.
+  // Cleanup any pending riser/reveal/outcome sting timers on unmount.
   useEffect(() => {
     return () => {
+      if (riserTimerRef.current !== null) {
+        window.clearTimeout(riserTimerRef.current);
+      }
+      if (revealTimerRef.current !== null) {
+        window.clearTimeout(revealTimerRef.current);
+      }
       if (outcomeTimerRef.current !== null) {
         window.clearTimeout(outcomeTimerRef.current);
       }
     };
   }, []);
 
-  // Scene ambience crossfade strictly local to this client.
+  // Musical scene crossfade strictly local to this client.
   useEffect(() => {
     if (isDemoPreview || !phase) {
       setAmbience('none');
+      setTension(0);
       return;
     }
-    if (phase === 'investigation' || phase === 'voting') {
+    if (phase === 'investigation') {
+      setTension(0);
       setAmbience('investigation');
+    } else if (phase === 'voting') {
+      setAmbience('voting');
     } else if (phase === 'final-reveal') {
+      setTension(0);
       setAmbience('none');
     } else {
+      setTension(0);
       setAmbience('lobby');
     }
-  }, [isDemoPreview, phase, setAmbience]);
+  }, [isDemoPreview, phase, setAmbience, setTension]);
 
   // One-shot phase transition impacts (IDENTICAL role-reveal cue for every role — zero leak).
   useEffect(() => {
@@ -373,47 +387,70 @@ export function GamePage() {
     }
   }, [isDemoPreview, phase, playOnce, roundKey]);
 
-  // Restrained clockwork tick (Investigation) and rising urgency pulse (Voting).
+  // Smoothly rising tactical pulse during Voting only (Investigation stays pure mystery music).
   useEffect(() => {
-    if (isDemoPreview || secondsLeft <= 0) return;
-    if (phase !== 'investigation' && phase !== 'voting') return;
+    if (isDemoPreview || phase !== 'voting' || secondsLeft <= 0) return;
 
-    const tickKey = `${roundKey}:${phase}:${secondsLeft}`;
+    const normalizedTension = Math.max(0, Math.min(1, 1 - secondsLeft / 10));
+    setTension(normalizedTension);
+
+    const tickKey = `${roundKey}:voting:${secondsLeft}`;
     if (lastTickSecondRef.current === tickKey) return;
     lastTickSecondRef.current = tickKey;
 
-    if (phase === 'investigation') {
-      play('clock-tick');
-    } else {
-      play(secondsLeft <= 4 ? 'vote-tick-urgent' : 'vote-tick');
-    }
-  }, [isDemoPreview, phase, play, roundKey, secondsLeft]);
+    play(secondsLeft <= 4 ? 'vote-pulse-urgent' : 'vote-pulse');
+  }, [isDemoPreview, phase, play, roundKey, secondsLeft, setTension]);
 
-  // Highest-priority cinematic Final Reveal impact + distinct outcome sting (public results only).
+  // Final Reveal climax: sharp music cutoff -> brief silence -> riser -> impact -> outcome music.
   useEffect(() => {
     if (isDemoPreview || phase !== 'final-reveal' || !results) return;
 
-    playOnce(`round:${roundKey}:final-impact`, 'final-reveal-impact');
+    duckMusic(0.015, 70);
 
+    const riserKey = `round:${roundKey}:final-riser`;
+    const impactKey = `round:${roundKey}:final-impact`;
     const outcomeKey = `round:${roundKey}:outcome`;
     const outcomeSound =
-      results.outcome === 'group-wins' ? 'outcome-caught' : 'outcome-escaped';
+      results.outcome === 'group-wins'
+        ? 'outcome-caught'
+        : results.outcome === 'tie-culprit-escapes'
+          ? 'outcome-tie'
+          : 'outcome-escaped';
 
-    if (outcomeTimerRef.current !== null) {
-      window.clearTimeout(outcomeTimerRef.current);
-    }
+    if (riserTimerRef.current !== null) window.clearTimeout(riserTimerRef.current);
+    if (revealTimerRef.current !== null) window.clearTimeout(revealTimerRef.current);
+    if (outcomeTimerRef.current !== null) window.clearTimeout(outcomeTimerRef.current);
+
+    riserTimerRef.current = window.setTimeout(() => {
+      playOnce(riserKey, 'final-reveal-riser');
+      riserTimerRef.current = null;
+    }, 200);
+
+    revealTimerRef.current = window.setTimeout(() => {
+      playOnce(impactKey, 'final-reveal-impact');
+      revealTimerRef.current = null;
+    }, 820);
+
     outcomeTimerRef.current = window.setTimeout(() => {
       playOnce(outcomeKey, outcomeSound);
       outcomeTimerRef.current = null;
-    }, 620);
+    }, 1680);
 
     return () => {
+      if (riserTimerRef.current !== null) {
+        window.clearTimeout(riserTimerRef.current);
+        riserTimerRef.current = null;
+      }
+      if (revealTimerRef.current !== null) {
+        window.clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
+      }
       if (outcomeTimerRef.current !== null) {
         window.clearTimeout(outcomeTimerRef.current);
         outcomeTimerRef.current = null;
       }
     };
-  }, [isDemoPreview, phase, playOnce, results, roundKey]);
+  }, [duckMusic, isDemoPreview, phase, playOnce, results, roundKey]);
   const isHost = Boolean(session && snapshot?.hostPlayerId === session.playerId);
   const roleInfo = privateState ? ROLE_META[privateState.role] : null;
   const voteProgressPct =

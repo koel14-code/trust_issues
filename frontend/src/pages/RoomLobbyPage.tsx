@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
@@ -16,10 +16,12 @@ import type {
   PublicRoomSnapshot,
   RoomPresencePayload,
 } from '../../../backend/shared/types/game.ts';
+import { useAudio } from '../components/common/AudioProvider';
 import { BrandMark } from '../components/common/BrandMark';
 import { CrimeBoardBackdrop } from '../components/common/CrimeBoardBackdrop';
 import { ErrorBanner } from '../components/common/ErrorBanner';
 import { PreviewBanner } from '../components/common/PreviewBanner';
+import { SoundToggle } from '../components/common/SoundToggle';
 import { Badge } from '../components/ui/Badge';
 import { Button, buttonClassName } from '../components/ui/Button';
 import { useToast } from '../components/ui/Toast';
@@ -45,8 +47,11 @@ export function RoomLobbyPage() {
   const roomCode = normalizeRoomCode(rawCode) || PREVIEW_ROOM_CODE;
   const navigate = useNavigate();
   const { pushToast } = useToast();
+  const { play, setAmbience } = useAudio();
   const shouldReduceMotion = useReducedMotion();
   const session = useMemo(() => loadRoomSession(roomCode), [roomCode]);
+  const seenPlayerIdsRef = useRef<Set<string>>(new Set());
+  const rosterInitializedRef = useRef(false);
 
   const [snapshot, setSnapshot] = useState<PublicRoomSnapshot | null>(null);
   const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
@@ -60,6 +65,15 @@ export function RoomLobbyPage() {
 
   const isDemoPreview = !session && roomCode === PREVIEW_ROOM_CODE;
 
+  useEffect(() => {
+    setAmbience('lobby');
+  }, [setAmbience]);
+
+  useEffect(() => {
+    seenPlayerIdsRef.current = new Set();
+    rosterInitializedRef.current = false;
+  }, [roomCode]);
+
   const refreshState = useCallback(async () => {
     if (!session) return;
     try {
@@ -67,6 +81,26 @@ export function RoomLobbyPage() {
         roomCode,
         sessionToken: session.sessionToken,
       });
+
+      const incomingPlayers = data.snapshot.players ?? [];
+      if (!rosterInitializedRef.current) {
+        seenPlayerIdsRef.current = new Set(incomingPlayers.map((p) => p.id));
+        rosterInitializedRef.current = true;
+      } else {
+        let joinedSomeoneNew = false;
+        for (const p of incomingPlayers) {
+          if (!seenPlayerIdsRef.current.has(p.id)) {
+            seenPlayerIdsRef.current.add(p.id);
+            if (p.id !== session.playerId) {
+              joinedSomeoneNew = true;
+            }
+          }
+        }
+        if (joinedSomeoneNew) {
+          play('player-join');
+        }
+      }
+
       setSnapshot(data.snapshot);
       setError(null);
       if (data.snapshot.status === 'in-round') {
@@ -81,7 +115,7 @@ export function RoomLobbyPage() {
     } finally {
       setLoading(false);
     }
-  }, [navigate, roomCode, session]);
+  }, [navigate, play, roomCode, session]);
 
   useEffect(() => {
     if (!session) return;
@@ -132,6 +166,7 @@ export function RoomLobbyPage() {
   const handleCopyCode = async () => {
     try {
       await navigator.clipboard.writeText(roomCode);
+      play('copy-confirm');
       setCopiedCode(true);
       pushToast({ title: `Room code ${roomCode} copied`, tone: 'lime' });
       window.setTimeout(() => setCopiedCode(false), 1800);
@@ -145,6 +180,7 @@ export function RoomLobbyPage() {
     const inviteUrl = `${window.location.origin}${ROUTES.JOIN}?code=${encodeURIComponent(roomCode)}`;
     try {
       await navigator.clipboard.writeText(inviteUrl);
+      play('copy-confirm');
       setCopiedLink(true);
       pushToast({ title: 'Invite link copied', tone: 'lime' });
       window.setTimeout(() => setCopiedLink(false), 1800);
@@ -160,6 +196,7 @@ export function RoomLobbyPage() {
     setStarting(true);
     try {
       await startGame({ roomCode, sessionToken: session.sessionToken });
+      play('start-investigation');
       navigate(ROUTES.game(roomCode));
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Failed to start game.');
@@ -169,6 +206,7 @@ export function RoomLobbyPage() {
   };
 
   const handleLeave = async () => {
+    play('leave-room');
     if (!session) {
       navigate(ROUTES.HOME);
       return;
@@ -226,16 +264,19 @@ export function RoomLobbyPage() {
             </span>
           </div>
 
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={handleLeave}
-            disabled={leaving}
-            className="min-h-[40px] shrink-0 font-display text-xs tracking-[0.1em] uppercase"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            {leaving ? 'Leaving...' : session ? 'Leave' : 'Exit'}
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <SoundToggle />
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleLeave}
+              disabled={leaving}
+              className="min-h-[40px] shrink-0 font-display text-xs tracking-[0.1em] uppercase"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              {leaving ? 'Leaving...' : session ? 'Leave' : 'Exit'}
+            </Button>
+          </div>
         </div>
       </header>
 

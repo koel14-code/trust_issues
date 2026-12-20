@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AnimatedPage } from './components/common/AnimatedPage';
 import { ScrollToTop } from './components/common/ScrollToTop';
 import { NoirAtmosphere } from './components/common/NoirAtmosphere';
+import { AudioProvider } from './components/common/AudioProvider';
 import { ToastProvider } from './components/ui/Toast';
 import { ROUTES } from './constants/routes';
 import { LandingPage } from './pages/LandingPage';
@@ -103,12 +104,14 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <ErrorBoundary>
-        <ToastProvider>
-          <BrowserRouter>
-            <ScrollToTop />
-            <AnimatedRoutes />
-          </BrowserRouter>
-        </ToastProvider>
+        <AudioProvider>
+          <ToastProvider>
+            <BrowserRouter>
+              <ScrollToTop />
+              <AnimatedRoutes />
+            </BrowserRouter>
+          </ToastProvider>
+        </AudioProvider>
       </ErrorBoundary>
     </MotionConfig>
   );
