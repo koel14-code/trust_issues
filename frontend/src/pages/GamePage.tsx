@@ -21,9 +21,11 @@ import type {
   PublicRoomSnapshot,
   RoundResults,
 } from '../../../backend/shared/types/game.ts';
+import { useAudio } from '../components/common/AudioProvider';
 import { NoirAtmosphere } from '../components/common/NoirAtmosphere';
 import { ErrorBanner } from '../components/common/ErrorBanner';
 import { PreviewBanner } from '../components/common/PreviewBanner';
+import { SoundToggle } from '../components/common/SoundToggle';
 import { GlitchText } from '../components/motion/GlitchText';
 import { InkBrushWipe } from '../components/motion/InkBrushWipe';
 import { PhaseChapterBanner } from '../components/motion/PhaseChapterBanner';
@@ -110,6 +112,7 @@ export function GamePage() {
   const { roomCode: rawCode = '' } = useParams();
   const roomCode = normalizeRoomCode(rawCode) || PREVIEW_ROOM_CODE;
   const navigate = useNavigate();
+  const { play, playOnce, setAmbience } = useAudio();
   const shouldReduceMotion = useReducedMotion();
   const session = useMemo(() => loadRoomSession(roomCode), [roomCode]);
 
@@ -126,6 +129,8 @@ export function GamePage() {
   const [loading, setLoading] = useState(Boolean(session));
   const [error, setError] = useState<string | null>(null);
   const advancedForKeyRef = useRef<string | null>(null);
+  const lastTickSecondRef = useRef<string | null>(null);
+  const outcomeTimerRef = useRef<number | null>(null);
 
   const isDemoPreview = !session && roomCode === PREVIEW_ROOM_CODE;
 
@@ -281,6 +286,7 @@ export function GamePage() {
         text: alibiText,
         sessionToken: session.sessionToken,
       });
+      play('alibi-submit');
       setHasSubmittedAlibi(true);
       await syncRoom();
     } catch (err) {
@@ -300,6 +306,7 @@ export function GamePage() {
         targetPlayerId,
         sessionToken: session.sessionToken,
       });
+      play('vote-submit');
       setMyVoteTargetId(targetPlayerId);
       if (res.data.roundFinalized) {
         await syncRoom();
@@ -326,10 +333,87 @@ export function GamePage() {
   };
 
   const phase = snapshot?.currentPhase ?? null;
+  const roundKey = snapshot?.currentRoundId ?? roomCode;
   const phaseIndex = phase ? Math.max(0, PHASE_ORDER.indexOf(phase)) : 0;
   const phaseDuration = phase ? PHASE_DURATIONS[phase] : 60;
   const phaseAccent = phase ? PHASE_ACCENTS[phase] : 'red';
   const results: RoundResults | null = snapshot?.results ?? null;
+
+  // Cleanup any pending outcome sting timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (outcomeTimerRef.current !== null) {
+        window.clearTimeout(outcomeTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Scene ambience crossfade strictly local to this client.
+  useEffect(() => {
+    if (isDemoPreview || !phase) {
+      setAmbience('none');
+      return;
+    }
+    if (phase === 'investigation' || phase === 'voting') {
+      setAmbience('investigation');
+    } else if (phase === 'final-reveal') {
+      setAmbience('none');
+    } else {
+      setAmbience('lobby');
+    }
+  }, [isDemoPreview, phase, setAmbience]);
+
+  // One-shot phase transition impacts (IDENTICAL role-reveal cue for every role — zero leak).
+  useEffect(() => {
+    if (isDemoPreview || !phase) return;
+    if (phase === 'role-reveal') {
+      playOnce(`round:${roundKey}:role-reveal`, 'phase-role-reveal');
+    } else if (phase === 'incident-reveal') {
+      playOnce(`round:${roundKey}:incident-reveal`, 'phase-incident-reveal');
+    }
+  }, [isDemoPreview, phase, playOnce, roundKey]);
+
+  // Restrained clockwork tick (Investigation) and rising urgency pulse (Voting).
+  useEffect(() => {
+    if (isDemoPreview || secondsLeft <= 0) return;
+    if (phase !== 'investigation' && phase !== 'voting') return;
+
+    const tickKey = `${roundKey}:${phase}:${secondsLeft}`;
+    if (lastTickSecondRef.current === tickKey) return;
+    lastTickSecondRef.current = tickKey;
+
+    if (phase === 'investigation') {
+      play('clock-tick');
+    } else {
+      play(secondsLeft <= 4 ? 'vote-tick-urgent' : 'vote-tick');
+    }
+  }, [isDemoPreview, phase, play, roundKey, secondsLeft]);
+
+  // Highest-priority cinematic Final Reveal impact + distinct outcome sting (public results only).
+  useEffect(() => {
+    if (isDemoPreview || phase !== 'final-reveal' || !results) return;
+
+    playOnce(`round:${roundKey}:final-impact`, 'final-reveal-impact');
+
+    const outcomeKey = `round:${roundKey}:outcome`;
+    const outcomeSound =
+      results.outcome === 'group-wins' ? 'outcome-caught' : 'outcome-escaped';
+
+    if (outcomeTimerRef.current !== null) {
+      window.clearTimeout(outcomeTimerRef.current);
+    }
+    outcomeTimerRef.current = window.setTimeout(() => {
+      playOnce(outcomeKey, outcomeSound);
+      outcomeTimerRef.current = null;
+    }, 620);
+
+    return () => {
+      if (outcomeTimerRef.current !== null) {
+        window.clearTimeout(outcomeTimerRef.current);
+        outcomeTimerRef.current = null;
+      }
+    };
+  }, [isDemoPreview, phase, playOnce, results, roundKey]);
   const isHost = Boolean(session && snapshot?.hostPlayerId === session.playerId);
   const roleInfo = privateState ? ROLE_META[privateState.role] : null;
   const voteProgressPct =
@@ -373,9 +457,12 @@ export function GamePage() {
             Lobby
           </Link>
 
-          <span className="font-display text-xs font-bold tracking-[0.18em] text-ink-dim uppercase">
-            {roomCode}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="font-display text-xs font-bold tracking-[0.18em] text-ink-dim uppercase">
+              {roomCode}
+            </span>
+            <SoundToggle />
+          </div>
         </div>
       </header>
 
@@ -712,7 +799,10 @@ export function GamePage() {
                     <form onSubmit={handleSubmitAlibi} className="mt-4 space-y-3">
                       <textarea
                         value={alibiText}
-                        onChange={(e) => setAlibiText(e.target.value)}
+                        onChange={(e) => {
+                          if (e.target.value !== alibiText) play('type-tick');
+                          setAlibiText(e.target.value);
+                        }}
                         maxLength={180}
                         rows={3}
                         placeholder="Where were you? Keep it short and believable..."

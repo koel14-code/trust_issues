@@ -2,7 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
+import { useAudio } from '../components/common/AudioProvider';
 import { InvestigationBoardBackdrop } from '../components/common/InvestigationBoardBackdrop';
+import { SoundToggle } from '../components/common/SoundToggle';
 import { ErrorBanner } from '../components/common/ErrorBanner';
 import { Button } from '../components/ui/Button';
 import { useToast } from '../components/ui/Toast';
@@ -39,14 +41,18 @@ export function JoinRoomPage() {
 
   const navigate = useNavigate();
   const { pushToast } = useToast();
+  const { play, playOnce, clearKey, setAmbience } = useAudio();
 
   useEffect(() => {
+    setAmbience('landing');
+    playOnce('scene:join-scan', 'radio-scan');
     return () => {
+      clearKey('scene:join-scan');
       if (navTimerRef.current !== null) {
         window.clearTimeout(navTimerRef.current);
       }
     };
-  }, []);
+  }, [clearKey, playOnce, setAmbience]);
 
   useEffect(() => {
     if (queryCode) {
@@ -84,6 +90,7 @@ export function JoinRoomPage() {
         roomCode: cleanedCode,
         displayName: cleanedName,
       });
+      play('access-granted');
       pushToast({
         title: `Entered case ${data.roomCode}`,
         description: `Joined as ${cleanedName}.`,
@@ -131,16 +138,19 @@ export function JoinRoomPage() {
           Back
         </Link>
 
-        <span className="inline-flex items-center gap-2 font-display text-[11px] font-semibold tracking-[0.16em] text-ink-muted uppercase">
-          <span
-            className={cn(
-              'h-1.5 w-1.5 rounded-full',
-              isSupabaseConfigured ? 'bg-lime-neon' : 'bg-[#FF4057]',
-            )}
-            aria-hidden="true"
-          />
-          {isSupabaseConfigured ? 'Live Multiplayer' : 'Supabase Missing'}
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="hidden items-center gap-2 font-display text-[11px] font-semibold tracking-[0.16em] text-ink-muted uppercase sm:inline-flex">
+            <span
+              className={cn(
+                'h-1.5 w-1.5 rounded-full',
+                isSupabaseConfigured ? 'bg-lime-neon' : 'bg-[#FF4057]',
+              )}
+              aria-hidden="true"
+            />
+            {isSupabaseConfigured ? 'Live Multiplayer' : 'Supabase Missing'}
+          </span>
+          <SoundToggle />
+        </div>
       </header>
 
       {/* Transparent floating form over the active investigation wall */}
@@ -251,6 +261,7 @@ export function JoinRoomPage() {
                 onFocus={() => setNameFocused(true)}
                 onBlur={() => setNameFocused(false)}
                 onChange={(event) => {
+                  if (event.target.value !== displayName) play('type-tick');
                   setDisplayName(event.target.value);
                   if (error) setError(null);
                 }}
@@ -300,7 +311,9 @@ export function JoinRoomPage() {
                   onFocus={() => setCodeFocused(true)}
                   onBlur={() => setCodeFocused(false)}
                   onChange={(event) => {
-                    setRoomCode(normalizeRoomCode(event.target.value));
+                    const next = normalizeRoomCode(event.target.value);
+                    if (next !== roomCode) play('type-tick');
+                    setRoomCode(next);
                     if (error) setError(null);
                   }}
                   maxLength={8}

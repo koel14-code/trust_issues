@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Plus } from 'lucide-react';
+import { useAudio } from '../components/common/AudioProvider';
 import { NoirAtmosphere } from '../components/common/NoirAtmosphere';
+import { SoundToggle } from '../components/common/SoundToggle';
 import { GlitchText } from '../components/motion/GlitchText';
 import { Button, buttonClassName } from '../components/ui/Button';
 import { SuspectEmblem } from '../features/gameplay/SuspectEmblem';
@@ -16,6 +18,7 @@ const PAUSE_AFTER_MODAL_MS = 420;
 
 export function LandingPage() {
   const navigate = useNavigate();
+  const { play, playOnce, clearKey, setAmbience } = useAudio();
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [atmospherePaused, setAtmospherePaused] = useState(false);
   const [leavingToJoin, setLeavingToJoin] = useState(false);
@@ -25,16 +28,18 @@ export function LandingPage() {
   const joinTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    setAmbience('landing');
     return () => {
       if (pauseTimerRef.current !== null) window.clearTimeout(pauseTimerRef.current);
       if (joinTimerRef.current !== null) window.clearTimeout(joinTimerRef.current);
     };
-  }, []);
+  }, [setAmbience]);
 
   const isTransitioningOut = createModalOpen || leavingToJoin;
 
   const handleOpenCreate = () => {
     if (leavingToJoin) return;
+    playOnce('scene:create-open', 'classified-open');
     setCreateModalOpen(true);
     if (pauseTimerRef.current !== null) window.clearTimeout(pauseTimerRef.current);
     pauseTimerRef.current = window.setTimeout(
@@ -48,6 +53,7 @@ export function LandingPage() {
       window.clearTimeout(pauseTimerRef.current);
       pauseTimerRef.current = null;
     }
+    clearKey('scene:create-open');
     setAtmospherePaused(false);
     setCreateModalOpen(false);
   };
@@ -65,6 +71,7 @@ export function LandingPage() {
       return;
     }
 
+    playOnce('scene:join-scan', 'radio-scan');
     if (shouldReduceMotion) return;
 
     event.preventDefault();
@@ -80,6 +87,10 @@ export function LandingPage() {
   return (
     <div className="relative flex min-h-[100svh] flex-col overflow-hidden bg-void text-ink">
       {/* Layered dark-noir atmospheric backdrop — loops continuously, smoothly fades out on action */}
+      <div className="fixed right-5 top-5 z-30 sm:right-7 sm:top-7">
+        <SoundToggle />
+      </div>
+
       <motion.div
         aria-hidden="true"
         animate={{
@@ -208,6 +219,8 @@ export function LandingPage() {
             <Button
               size="lg"
               onClick={handleOpenCreate}
+              onPointerEnter={() => play('ui-hover')}
+              onFocus={() => play('ui-hover')}
               disabled={leavingToJoin}
               className="group h-13 w-full px-8 font-display text-sm font-bold tracking-[0.14em] uppercase sm:w-52"
             >
@@ -221,6 +234,8 @@ export function LandingPage() {
             <Link
               to={ROUTES.JOIN}
               onClick={handleJoinClick}
+              onPointerEnter={() => play('ui-hover')}
+              onFocus={() => play('ui-hover')}
               aria-disabled={leavingToJoin || undefined}
               className={buttonClassName({
                 variant: 'secondary',
