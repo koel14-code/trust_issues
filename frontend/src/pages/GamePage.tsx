@@ -4,7 +4,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertOctagon,
   ArrowLeft,
-  CheckCircle2,
   ChevronDown,
   Crosshair,
   Eye,
@@ -12,7 +11,6 @@ import {
   Fingerprint,
   Lock,
   Search,
-  Send,
   ShieldAlert,
   Vote,
 } from 'lucide-react';
@@ -31,14 +29,17 @@ import { GlitchText } from '../components/motion/GlitchText';
 import { InkBrushWipe } from '../components/motion/InkBrushWipe';
 import { PhaseChapterBanner } from '../components/motion/PhaseChapterBanner';
 import { Badge } from '../components/ui/Badge';
-import { Button, buttonClassName } from '../components/ui/Button';
+import { buttonClassName } from '../components/ui/Button';
 import { CountdownRing } from '../components/ui/CountdownRing';
 import { FinalRevealScreen } from '../features/gameplay/FinalRevealScreen';
+import { AlibiBuilder, AlibiLockedNotice } from '../features/gameplay/AlibiBuilder';
 import { SuspectAvatar } from '../features/players/SuspectAvatar';
+import { ROUND_DURATION_SECONDS, getPhaseTiming } from '../../../backend/shared/game-engine/phases.ts';
 import { TIMELINE_PHASES } from '../constants/game';
 import { PREVIEW_ROOM_CODE, ROUTES } from '../constants/routes';
 import { EASE_OUT_EXPO, cardRevealVariants } from '../lib/motion';
 import { normalizeRoomCode } from '../lib/roomCode';
+import { formatCountdown } from '../lib/timer';
 import { cn } from '../lib/cn';
 import {
   ApiClientError,
@@ -68,15 +69,6 @@ const PHASE_LABELS: Record<GamePhaseId, string> = {
   investigation: 'Investigation',
   voting: 'Voting',
   'final-reveal': 'Final Reveal',
-};
-
-const PHASE_DURATIONS: Record<GamePhaseId, number> = {
-  'role-reveal': 5,
-  'incident-reveal': 10,
-  'alibi-submission': 15,
-  investigation: 15,
-  voting: 10,
-  'final-reveal': 5,
 };
 
 const PHASE_ACCENTS: Record<GamePhaseId, 'lime' | 'purple' | 'red'> = {
@@ -124,7 +116,6 @@ export function GamePage() {
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(0);
 
-  const [alibiText, setAlibiText] = useState('');
   const [hideRole, setHideRole] = useState(false);
   const [showAlibisInVoting, setShowAlibisInVoting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -258,9 +249,18 @@ export function GamePage() {
             })
             .catch(() => {
               void syncRoom();
+            })
+            .finally(() => {
+              window.setTimeout(() => {
+                if (advancedForKeyRef.current === key) advancedForKeyRef.current = null;
+              }, 1000);
             });
         } else {
-          void syncRoom();
+          void syncRoom().finally(() => {
+            window.setTimeout(() => {
+              if (advancedForKeyRef.current === key) advancedForKeyRef.current = null;
+            }, 1000);
+          });
         }
       }
     };
@@ -279,15 +279,14 @@ export function GamePage() {
     syncRoom,
   ]);
 
-  const handleSubmitAlibi = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const handleSubmitAlibi = async (text: string) => {
     if (!session) return;
     setError(null);
     setSubmitting(true);
     try {
       await submitAlibi({
         roomCode,
-        text: alibiText,
+        text,
         sessionToken: session.sessionToken,
       });
       play('alibi-submit');
@@ -339,7 +338,7 @@ export function GamePage() {
   const phase = snapshot?.currentPhase ?? null;
   const roundKey = snapshot?.currentRoundId ?? roomCode;
   const phaseIndex = phase ? Math.max(0, PHASE_ORDER.indexOf(phase)) : 0;
-  const phaseDuration = phase ? PHASE_DURATIONS[phase] : 60;
+  const phaseDuration = phase ? (getPhaseTiming(phase)?.durationSeconds ?? 60) : 60;
   const phaseAccent = phase ? PHASE_ACCENTS[phase] : 'red';
   const results: RoundResults | null = snapshot?.results ?? null;
 
@@ -394,7 +393,8 @@ export function GamePage() {
   useEffect(() => {
     if (isDemoPreview || phase !== 'voting' || secondsLeft <= 0) return;
 
-    const normalizedTension = Math.max(0, Math.min(1, 1 - secondsLeft / 10));
+    const votingDuration = getPhaseTiming('voting')?.durationSeconds ?? 30;
+    const normalizedTension = Math.max(0, Math.min(1, 1 - secondsLeft / votingDuration));
     setTension(normalizedTension);
 
     const tickKey = `${roundKey}:voting:${secondsLeft}`;
@@ -540,8 +540,8 @@ export function GamePage() {
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <CountdownRing
-                secondsLeft={isDemoPreview ? 60 : secondsLeft}
-                totalSeconds={isDemoPreview ? 60 : phaseDuration}
+                secondsLeft={isDemoPreview ? ROUND_DURATION_SECONDS : secondsLeft}
+                totalSeconds={isDemoPreview ? ROUND_DURATION_SECONDS : phaseDuration}
                 size="sm"
                 tone={phaseAccent}
                 urgentThreshold={3}
@@ -557,7 +557,7 @@ export function GamePage() {
                 </Badge>
                 <p className="mt-1 font-display text-xs font-semibold text-ink-muted tabular-nums sm:mt-1.5">
                   {isDemoPreview
-                    ? 'Preview · 60s total loop'
+                    ? `Preview · ${ROUND_DURATION_SECONDS}s round`
                     : `${secondsLeft}s remaining in phase`}
                 </p>
               </div>
@@ -593,7 +593,7 @@ export function GamePage() {
           <div className="space-y-6 rounded-[4px] border border-white/14 border-t-2 border-t-red-alert bg-surface/95 p-6 sm:p-8">
             <div>
               <h1 className="font-noir text-4xl font-bold leading-none text-ink uppercase sm:text-5xl">
-                Who Did It? — 60-Second Loop
+                Who Did It?
               </h1>
               <PreviewBanner className="mt-5">
                 Join or create a live room to play this round with real players.
@@ -809,9 +809,17 @@ export function GamePage() {
                           snapshot.incident.headline
                         )}
                       </h2>
-                      <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                      <p className="mt-3 font-display text-[10px] font-bold tracking-[0.14em] text-red-soft uppercase">
+                        Evidence
+                      </p>
+                      <p className="mt-1 text-sm leading-relaxed text-ink-muted">
                         {snapshot.incident.context}
                       </p>
+                      {phase === 'incident-reveal' && (
+                        <p className="mt-3 text-sm leading-relaxed text-ink">
+                          Read the incident and the evidence. Alibi writing opens only after this timer ends.
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -835,48 +843,21 @@ export function GamePage() {
                   </div>
 
                   {hasSubmittedAlibi ? (
-                    <motion.p
-                      initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.98 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-                      className="mt-4 inline-flex items-center gap-2 border-l-2 border-lime-neon bg-void-soft px-4 py-3 text-sm font-medium text-lime-neon"
-                    >
-                      <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      Alibi locked in. Waiting for everyone else...
-                    </motion.p>
+                    <AlibiLockedNotice />
+                  ) : snapshot?.incident && session ? (
+                    <AlibiBuilder
+                      key={`${snapshot.currentRoundId ?? 'round'}-${session.playerId}`}
+                      incident={snapshot.incident}
+                      playerId={session.playerId}
+                      submitting={submitting}
+                      onSubmit={(text) => {
+                        void handleSubmitAlibi(text);
+                      }}
+                    />
                   ) : (
-                    <form onSubmit={handleSubmitAlibi} className="mt-4 space-y-3">
-                      <textarea
-                        value={alibiText}
-                        onChange={(e) => {
-                          if (e.target.value !== alibiText) play('type-tick');
-                          setAlibiText(e.target.value);
-                        }}
-                        maxLength={180}
-                        rows={3}
-                        placeholder="Where were you? Keep it short and believable..."
-                        className="w-full scroll-mt-36 resize-none rounded-[4px] border border-white/22 bg-void-soft px-4 py-3 text-base text-ink placeholder:text-ink-dim transition-colors focus:border-lime-neon focus:shadow-[0_0_0_1px_rgba(200,255,0,0.35)] focus:outline-none sm:text-sm"
-                      />
-                      <div className="flex items-center justify-between gap-3">
-                        <span
-                          className={cn(
-                            'font-display text-xs font-semibold tabular-nums',
-                            alibiText.length >= 165 ? 'text-red-soft' : 'text-ink-dim',
-                          )}
-                        >
-                          {alibiText.length}/180
-                        </span>
-                        <Button
-                          type="submit"
-                          variant="signal"
-                          disabled={submitting || alibiText.trim().length === 0}
-                          className="min-h-[44px] font-display text-xs tracking-[0.1em] uppercase"
-                        >
-                          <Send className="h-4 w-4" aria-hidden="true" />
-                          Submit Alibi
-                        </Button>
-                      </div>
-                    </form>
+                    <p className="mt-4 text-sm text-ink-muted">
+                      Loading incident details so you can build your alibi...
+                    </p>
                   )}
                 </motion.div>
               )}
@@ -991,7 +972,7 @@ export function GamePage() {
                           secondsLeft <= 3 ? 'deadline-urgent text-red-bright' : 'text-red-soft',
                         )}
                       >
-                        00:{String(secondsLeft).padStart(2, '0')}
+                        {formatCountdown(secondsLeft)}
                       </span>
                       <span className="font-display text-xs font-bold tabular-nums text-ink-muted">
                         {snapshot?.voteCount ?? 0}/{snapshot?.totalPlayers ?? 0} voted
@@ -1089,6 +1070,7 @@ export function GamePage() {
                   roundKey={snapshot?.currentRoundId ?? results.roundId}
                   players={snapshot?.players ?? []}
                   results={results}
+                  viewerPlayerId={session.playerId}
                   isHost={isHost}
                   submitting={submitting}
                   onPlayAgain={handlePlayAgain}

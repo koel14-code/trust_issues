@@ -1,15 +1,23 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { HttpError } from '../functions/_shared/http.ts';
 import { finalizeRoundIfNeeded } from '../functions/_shared/roomState.ts';
 import type { AuthenticatedRoom } from '../functions/_shared/auth.ts';
 import {
+  alibiChoicesForPlayer,
+  allCatalogAlibiText,
   areAlibisPublicInPhase,
   assignRoles,
   calculateRoundResults,
+  composeAlibiStatement,
+  culpritTeamWon,
+  didPlayerWinRound,
   getPhaseDeadlineMs,
+  getPhaseTiming,
   isIncidentPublicInPhase,
   isWithinDeadline,
+  PHASE_SCHEDULE,
   resolveCurrentPhase,
   ROUND_DURATION_SECONDS,
 } from '../shared/game-engine/index.ts';
@@ -88,22 +96,39 @@ test('roles: rejects invalid player counts and duplicates', () => {
   assert.throws(() => assignRoles(['p1', 'p1', 'p2'], 'clue'));
 });
 
-test('phases: exact 60-second schedule and visibility gates', () => {
-  assert.equal(ROUND_DURATION_SECONDS, 60);
+test('phases: readable schedule and visibility gates', () => {
+  assert.equal(ROUND_DURATION_SECONDS, 200);
+  assert.equal(getPhaseTiming('alibi-submission')?.durationSeconds, 60);
+  for (let i = 0; i < PHASE_SCHEDULE.length; i += 1) {
+    const phase = PHASE_SCHEDULE[i];
+    assert.equal(phase.endSecond - phase.startSecond, phase.durationSeconds);
+    if (i > 0) {
+      assert.equal(PHASE_SCHEDULE[i - 1].endSecond, phase.startSecond);
+    }
+  }
+  assert.equal(
+    PHASE_SCHEDULE[PHASE_SCHEDULE.length - 1].endSecond,
+    ROUND_DURATION_SECONDS,
+  );
+  assert.equal(
+    getPhaseTiming('incident-reveal')?.endSecond,
+    getPhaseTiming('alibi-submission')?.startSecond,
+  );
   const start = 1_700_000_000_000;
 
   assert.equal(resolveCurrentPhase(start, start + 0).phase, 'role-reveal');
-  assert.equal(resolveCurrentPhase(start, start + 4_999).phase, 'role-reveal');
-  assert.equal(resolveCurrentPhase(start, start + 5_000).phase, 'incident-reveal');
-  assert.equal(resolveCurrentPhase(start, start + 15_000).phase, 'alibi-submission');
-  assert.equal(resolveCurrentPhase(start, start + 30_000).phase, 'investigation');
-  assert.equal(resolveCurrentPhase(start, start + 45_000).phase, 'voting');
-  assert.equal(resolveCurrentPhase(start, start + 55_000).phase, 'final-reveal');
-  assert.equal(resolveCurrentPhase(start, start + 65_000).roundEnded, true);
+  assert.equal(resolveCurrentPhase(start, start + 14_999).phase, 'role-reveal');
+  assert.equal(resolveCurrentPhase(start, start + 15_000).phase, 'incident-reveal');
+  assert.equal(resolveCurrentPhase(start, start + 44_999).phase, 'incident-reveal');
+  assert.equal(resolveCurrentPhase(start, start + 45_000).phase, 'alibi-submission');
+  assert.equal(resolveCurrentPhase(start, start + 105_000).phase, 'investigation');
+  assert.equal(resolveCurrentPhase(start, start + 150_000).phase, 'voting');
+  assert.equal(resolveCurrentPhase(start, start + 180_000).phase, 'final-reveal');
+  assert.equal(resolveCurrentPhase(start, start + 200_000).roundEnded, true);
 
-  assert.equal(getPhaseDeadlineMs(start, 'alibi-submission'), start + 30_000);
-  assert.equal(isWithinDeadline(start + 30_000, start + 30_400, 500), true);
-  assert.equal(isWithinDeadline(start + 30_000, start + 30_600, 500), false);
+  assert.equal(getPhaseDeadlineMs(start, 'alibi-submission'), start + 105_000);
+  assert.equal(isWithinDeadline(start + 105_000, start + 105_400, 500), true);
+  assert.equal(isWithinDeadline(start + 105_000, start + 105_600, 500), false);
 
   assert.equal(isIncidentPublicInPhase('role-reveal'), false);
   assert.equal(isIncidentPublicInPhase('incident-reveal'), true);
@@ -174,7 +199,7 @@ test('results: ignores duplicate votes and self-votes, handles ties and culprit 
   assert.equal(none.outcome, 'tie-culprit-escapes');
 });
 
-test('lifecycle simulation: 4-player 60-second round flow', () => {
+test('lifecycle simulation: 4-player full round flow', () => {
   const players = [
     { playerId: 'p1', displayName: 'Maya' },
     { playerId: 'p2', displayName: 'Dev' },
@@ -192,18 +217,18 @@ test('lifecycle simulation: 4-player 60-second round flow', () => {
   assert.equal(isIncidentPublicInPhase('role-reveal'), false);
 
   // Phase 2: Incident Reveal
-  assert.equal(resolveCurrentPhase(startMs, startMs + 8_000).phase, 'incident-reveal');
+  assert.equal(resolveCurrentPhase(startMs, startMs + 20_000).phase, 'incident-reveal');
   assert.equal(isIncidentPublicInPhase('incident-reveal'), true);
   assert.equal(areAlibisPublicInPhase('incident-reveal'), false);
 
   // Phase 3: Alibi Submission
-  assert.equal(resolveCurrentPhase(startMs, startMs + 20_000).phase, 'alibi-submission');
+  assert.equal(resolveCurrentPhase(startMs, startMs + 60_000).phase, 'alibi-submission');
   for (const p of players) {
     assert.equal(validateAlibi(`I was testing backend for ${p.displayName}`).ok, true);
   }
 
   // Phase 4: Investigation
-  assert.equal(resolveCurrentPhase(startMs, startMs + 35_000).phase, 'investigation');
+  assert.equal(resolveCurrentPhase(startMs, startMs + 120_000).phase, 'investigation');
   assert.equal(areAlibisPublicInPhase('investigation'), true);
 
   // Phase 5: Voting — everyone except culprit votes for culprit
@@ -213,10 +238,10 @@ test('lifecycle simulation: 4-player 60-second round flow', () => {
     voterId: p.playerId,
     targetPlayerId: p.playerId === culprit.playerId ? otherTarget.playerId : culprit.playerId,
   }));
-  assert.equal(resolveCurrentPhase(startMs, startMs + 50_000).phase, 'voting');
+  assert.equal(resolveCurrentPhase(startMs, startMs + 160_000).phase, 'voting');
 
   // Phase 6: Final Reveal
-  assert.equal(resolveCurrentPhase(startMs, startMs + 56_000).phase, 'final-reveal');
+  assert.equal(resolveCurrentPhase(startMs, startMs + 185_000).phase, 'final-reveal');
   const results = calculateRoundResults({
     roundId: 'round-sim-1',
     participants: players,
@@ -225,6 +250,117 @@ test('lifecycle simulation: 4-player 60-second round flow', () => {
   });
   assert.equal(results.outcome, 'group-wins');
   assert.equal(results.culpritPlayerId, culprit.playerId);
+  assert.equal(didPlayerWinRound(culprit.playerId, results), false);
+  assert.equal(
+    didPlayerWinRound(players.find((p) => p.playerId !== culprit.playerId)!.playerId, results),
+    true,
+  );
+});
+
+test('results: personal win follows the locked outcome, including a winning culprit', () => {
+  const base = {
+    roundId: 'r-personal',
+    culpritPlayerId: 'culprit',
+    culpritName: 'Maya',
+    detectivePlayerId: 'detective',
+    detectiveName: 'Dev',
+    detectiveClue: 'hidden',
+    voteCounts: {},
+    votes: [],
+    topVotedPlayerIds: [],
+    reason: 'locked',
+  };
+
+  const culpritWins = { ...base, outcome: 'culprit-wins' as const };
+  assert.equal(culpritTeamWon(culpritWins.outcome), true);
+  assert.equal(didPlayerWinRound('culprit', culpritWins), true);
+  assert.equal(didPlayerWinRound('detective', culpritWins), false);
+  assert.equal(didPlayerWinRound('innocent', culpritWins), false);
+
+  const culpritEscapes = { ...base, outcome: 'tie-culprit-escapes' as const };
+  assert.equal(didPlayerWinRound('culprit', culpritEscapes), true);
+  assert.equal(didPlayerWinRound('innocent', culpritEscapes), false);
+
+  const groupWins = { ...base, outcome: 'group-wins' as const };
+  assert.equal(didPlayerWinRound('culprit', groupWins), false);
+  assert.equal(didPlayerWinRound('detective', groupWins), true);
+});
+
+test('alibis: incident-specific choices vary per player and hide the solution', () => {
+  const incident = {
+    headline: 'Someone deleted the college fest registration spreadsheet.',
+    context: '247 sign-ups vanished.',
+    location: 'Organizing Committee War Room',
+  };
+  const first = alibiChoicesForPlayer(incident, 'player-a');
+  const again = alibiChoicesForPlayer(incident, 'player-a');
+  const other = alibiChoicesForPlayer(incident, 'player-b');
+  assert.deepEqual(first, again);
+  assert.equal(first.locations.length, 3);
+  assert.equal(first.activities.length, 3);
+  assert.notDeepEqual(first.locations, other.locations);
+
+  const leaked = [
+    'incognito',
+    '22:11',
+    'fixx',
+    'chili',
+    'third-floor',
+    'charger',
+    'bluetooth',
+    'cold coffee',
+    '09:04',
+    '4%',
+    'bathroom',
+    'sharpie',
+    'autofill',
+  ];
+  const corpus = allCatalogAlibiText().join('\n').toLowerCase();
+  for (const clue of leaked) {
+    assert.equal(corpus.includes(clue), false, clue);
+  }
+
+  for (const playerId of ['player-a', 'player-b', 'player-c']) {
+    const choices = alibiChoicesForPlayer(incident, playerId);
+    for (const location of choices.locations) {
+      for (const activity of choices.activities) {
+        for (const detail of [null, ...choices.details]) {
+          const text = composeAlibiStatement(location, activity, detail);
+          assert.ok(text.length > 0 && text.length <= MAX_ALIBI_LENGTH);
+          assert.equal(text.toLowerCase().includes('spreadsheet') || text.startsWith('I was'), true);
+        }
+      }
+    }
+  }
+
+  const unknown = alibiChoicesForPlayer(
+    { headline: 'Someone hid the trophy.', context: 'It is missing.', location: 'Gym Office' },
+    'player-a',
+  );
+  assert.ok(unknown.locations.every((location) => location.toLowerCase().includes('gym office')));
+
+  const sql = fs.readFileSync(new URL('../../database/seeds/incidents.sql', import.meta.url), 'utf8');
+  const seeded = [...sql.matchAll(/\(\s*'((?:[^']|'')*)',\s*'((?:[^']|'')*)',\s*'((?:[^']|'')*)',\s*'((?:[^']|'')*)',\s*true\s*\)/g)];
+  assert.equal(seeded.length, 12);
+  for (const match of seeded) {
+    const seededIncident = {
+      headline: match[1].replaceAll("''", "'"),
+      context: match[2].replaceAll("''", "'"),
+      location: match[3].replaceAll("''", "'"),
+    };
+    const p1 = alibiChoicesForPlayer(seededIncident, 'player-1');
+    const p2 = alibiChoicesForPlayer(seededIncident, 'player-2');
+    assert.notEqual(p1.explanation, seededIncident.context, `Missing catalog entry for ${seededIncident.headline}`);
+    assert.notDeepEqual(p1.locations, p2.locations, `Missing player variation for ${seededIncident.headline}`);
+    for (const loc of p1.locations) {
+      for (const act of p1.activities) {
+        for (const det of [null, ...p1.details]) {
+          const text = composeAlibiStatement(loc, act, det);
+          assert.ok(text.length > 0 && text.length <= MAX_ALIBI_LENGTH);
+        }
+      }
+    }
+  }
 });
 
 // ---------------------------------------------------------------------------

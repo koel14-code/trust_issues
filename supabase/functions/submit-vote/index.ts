@@ -1,5 +1,5 @@
 import { isWithinDeadline } from '../_shared_domain/game-engine/phases.ts';
-import type { RoundResults, SubmitVoteResponse } from '../_shared_domain/types/game.ts';
+import type { SubmitVoteResponse } from '../_shared_domain/types/game.ts';
 import {
   PHASE_DEADLINE_GRACE_MS,
   isValidUuid,
@@ -18,7 +18,6 @@ import { broadcastPublicRoomEvent } from '../_shared/realtime.ts';
 import {
   countRoundParticipants,
   countRoundVotes,
-  finalizeRoundIfNeeded,
   isPlayerRoundParticipant,
   syncAndAdvanceRoomPhase,
 } from '../_shared/roomState.ts';
@@ -127,20 +126,13 @@ Deno.serve(async (req: Request) => {
       serverTime: submittedAt,
     });
 
-    let roundFinalized = false;
-    let results: RoundResults | null = null;
-    if (totalPlayers > 0 && voteCount >= totalPlayers) {
-      const finalized = await finalizeRoundIfNeeded(supabase, room);
-      roundFinalized = true;
-      results = finalized.results;
-    }
-
+    // Voting stays open until the server deadline so the phase cannot close early.
     const response: SubmitVoteResponse = {
       submittedAt,
       voteCount,
       totalPlayers,
-      roundFinalized,
-      results,
+      roundFinalized: false,
+      results: null,
     };
 
     return jsonSuccess(req, response, 200);
