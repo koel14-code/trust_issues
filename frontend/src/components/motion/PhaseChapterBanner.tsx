@@ -79,6 +79,10 @@ export function PhaseChapterBanner({
               style={{ transformOrigin: '0% 50%' }}
               className={cn('absolute inset-x-0 bottom-0 h-[2px]', accentRule[accent])}
             />
+            <span
+              aria-hidden="true"
+              className={cn('absolute left-0 top-0 bottom-0 w-[2px]', accentRule[accent])}
+            />
 
             <div className="flex items-baseline gap-3">
               <span
@@ -89,7 +93,7 @@ export function PhaseChapterBanner({
               >
                 [ {indexLabel} ]
               </span>
-              <span className="font-noir text-2xl font-bold leading-none tracking-[0.04em] text-ink uppercase sm:text-3xl">
+              <span className="font-noir text-2xl font-bold leading-none tracking-[0.05em] text-ink uppercase sm:text-3xl">
                 {label}
               </span>
             </div>

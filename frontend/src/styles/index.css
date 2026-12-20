@@ -421,6 +421,133 @@
   will-change: transform, opacity;
 }
 
+/* Lightweight GPU-only gameplay phase transition animations (never block input) */
+@keyframes phase-light-bloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  45% {
+    opacity: 0.9;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+}
+
+.phase-light-bloom {
+  animation: phase-light-bloom 520ms var(--ease-out-expo) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes evidence-unfold {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) translate3d(0, 14px, 0) rotateX(-7deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) translate3d(0, 0, 0) rotateX(0deg);
+  }
+}
+
+.evidence-unfold {
+  animation: evidence-unfold 380ms var(--ease-out-expo) forwards;
+  transform-origin: 50% 0%;
+  will-change: transform, opacity;
+}
+
+@keyframes vote-lock-pulse {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+
+.vote-lock-ring {
+  animation: vote-lock-pulse 420ms var(--ease-out-expo) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes verdict-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.verdict-stamp {
+  animation: verdict-stamp 360ms var(--ease-out-expo) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes deadline-breath {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.deadline-urgent {
+  animation: deadline-breath 0.9s ease-in-out infinite;
+  will-change: opacity;
+}
+
+/* Final Reveal interrogation spotlight & GUILTY stamp */
+@keyframes spotlight-beam-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scaleX(0.7);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+}
+
+.spotlight-beam {
+  animation: spotlight-beam-in 520ms var(--ease-out-expo) forwards;
+  transform-origin: 50% 0%;
+  will-change: transform, opacity;
+}
+
+@keyframes guilty-stamp-slam {
+  0% {
+    opacity: 0;
+    transform: rotate(-7deg) scale(1.65);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-7deg) scale(1);
+  }
+}
+
+.guilty-stamp {
+  animation: guilty-stamp-slam 380ms var(--ease-out-expo) 360ms both;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -442,9 +569,33 @@
   .crime-mote,
   .visor-lens-glow,
   .visor-bloom-layer,
-  .visor-glass-shimmer {
+  .visor-glass-shimmer,
+  .phase-light-bloom,
+  .evidence-unfold,
+  .vote-lock-ring,
+  .verdict-stamp,
+  .deadline-urgent,
+  .spotlight-beam,
+  .guilty-stamp {
     animation: none;
     opacity: 0;
+  }
+
+  .phase-light-bloom {
+    opacity: 0.45;
+  }
+
+  .evidence-unfold,
+  .verdict-stamp,
+  .deadline-urgent,
+  .spotlight-beam {
+    opacity: 1;
+    transform: none;
+  }
+
+  .guilty-stamp {
+    opacity: 1;
+    transform: rotate(-7deg);
   }
 
   .ambient-grid-drift,
