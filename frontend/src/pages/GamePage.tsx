@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertOctagon,
   ArrowLeft,
+  ChevronDown,
   Crosshair,
   Eye,
   EyeOff,
@@ -116,6 +117,7 @@ export function GamePage() {
   const [secondsLeft, setSecondsLeft] = useState(0);
 
   const [hideRole, setHideRole] = useState(false);
+  const [showAlibisInVoting, setShowAlibisInVoting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(Boolean(session));
   const [error, setError] = useState<string | null>(null);
@@ -378,6 +380,7 @@ export function GamePage() {
 
   // One-shot phase transition impacts (IDENTICAL role-reveal cue for every role — zero leak).
   useEffect(() => {
+    setShowAlibisInVoting(false);
     if (isDemoPreview || !phase) return;
     if (phase === 'role-reveal') {
       playOnce(`round:${roundKey}:role-reveal`, 'phase-role-reveal');
@@ -459,7 +462,7 @@ export function GamePage() {
       : 0;
 
   return (
-    <div className="relative flex min-h-[100svh] flex-col overflow-hidden bg-void text-ink">
+    <div className="relative flex min-h-[100svh] flex-col overflow-x-clip bg-void text-ink">
       <NoirAtmosphere
         intensity={phase === 'role-reveal' || phase === 'final-reveal' ? 'hero' : 'stage'}
         showScanline={phase === 'investigation'}
@@ -483,8 +486,8 @@ export function GamePage() {
         }}
       />
 
-      {/* Minimal top header */}
-      <header className="relative z-20 border-b border-white/10 bg-void/85 backdrop-blur-md">
+      {/* Minimal top header — sticky so compact countdown nests cleanly beneath it on mobile */}
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-void/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link
             to={ROUTES.room(roomCode)}
@@ -524,10 +527,18 @@ export function GamePage() {
           />
         )}
 
-        {/* Shared Arena Timer & 6-Phase Progress Rail */}
-        <div className="rounded-[4px] border border-white/14 bg-surface/95 p-4 sm:p-5">
+        {/* Shared Arena Timer & 6-Phase Progress Rail — compact & sticky on mobile during active phases */}
+        <div
+          className={cn(
+            'rounded-[4px] border border-white/14 bg-surface/95 p-3 backdrop-blur-md sm:p-5',
+            !isDemoPreview &&
+              phase &&
+              phase !== 'final-reveal' &&
+              'sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 shadow-[0_10px_28px_rgba(0,0,0,0.48)] sm:static sm:shadow-none',
+          )}
+        >
           <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex min-w-0 items-center gap-3">
               <CountdownRing
                 secondsLeft={isDemoPreview ? ROUND_DURATION_SECONDS : secondsLeft}
                 totalSeconds={isDemoPreview ? ROUND_DURATION_SECONDS : phaseDuration}
@@ -544,7 +555,7 @@ export function GamePage() {
                     ? `${String(phaseIndex + 1).padStart(2, '0')}/06 · ${PHASE_LABELS[phase]}`
                     : 'WHO DID IT?'}
                 </Badge>
-                <p className="mt-1.5 font-display text-xs font-semibold text-ink-muted tabular-nums">
+                <p className="mt-1 font-display text-xs font-semibold text-ink-muted tabular-nums sm:mt-1.5">
                   {isDemoPreview
                     ? `Preview · ${ROUND_DURATION_SECONDS}s round`
                     : `${secondsLeft}s remaining in phase`}
@@ -554,7 +565,7 @@ export function GamePage() {
           </div>
 
           {!isDemoPreview && phase && (
-            <ol className="mt-4 grid grid-cols-6 gap-1" aria-label="Round phase progress">
+            <ol className="mt-2.5 grid grid-cols-6 gap-1 sm:mt-4" aria-label="Round phase progress">
               {PHASE_ORDER.map((id, idx) => (
                 <li key={id}>
                   <div
@@ -647,7 +658,7 @@ export function GamePage() {
               initial="hidden"
               animate="visible"
               exit="exit"
-              className="space-y-5"
+              className="flex flex-col gap-5"
             >
               {error && (
                 <ErrorBanner
@@ -693,7 +704,8 @@ export function GamePage() {
                     <button
                       type="button"
                       onClick={() => setHideRole((h) => !h)}
-                      className="pressable font-display text-[11px] font-semibold tracking-[0.08em] text-ink-dim uppercase hover:text-ink cursor-pointer"
+                      aria-pressed={hideRole}
+                      className="pressable inline-flex min-h-[40px] min-w-[64px] items-center justify-center rounded-[3px] border border-white/14 bg-void-soft/60 px-3 font-display text-[11px] font-semibold tracking-[0.08em] text-ink-muted uppercase hover:border-white/30 hover:text-ink cursor-pointer"
                     >
                       {hideRole ? 'Show' : 'Hide'}
                     </button>
@@ -871,14 +883,38 @@ export function GamePage() {
                         }}
                       />
                     )}
-                    <h3 className="relative z-10 inline-flex items-center gap-2 font-display text-xs font-bold tracking-[0.14em] text-purple-soft uppercase">
-                      <Search className="h-4 w-4" aria-hidden="true" />
-                      {phase === 'investigation' ? 'Evidence Board · Submitted Alibis' : 'Submitted Alibis'}
-                    </h3>
+                    <div className="relative z-10 flex items-center justify-between gap-2">
+                      <h3 className="inline-flex items-center gap-2 font-display text-xs font-bold tracking-[0.14em] text-purple-soft uppercase">
+                        <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {phase === 'investigation' ? 'Evidence Board · Submitted Alibis' : 'Submitted Alibis'}
+                      </h3>
+                      {phase === 'voting' && snapshot.alibis.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAlibisInVoting((prev) => !prev)}
+                          aria-expanded={showAlibisInVoting}
+                          className="pressable inline-flex min-h-[40px] items-center gap-1 rounded-[3px] border border-white/14 bg-void-soft/75 px-3 font-display text-[11px] font-semibold tracking-[0.08em] text-ink-muted uppercase hover:text-ink sm:hidden cursor-pointer"
+                        >
+                          {showAlibisInVoting ? 'Hide' : `Review (${snapshot.alibis.length})`}
+                          <ChevronDown
+                            className={cn(
+                              'h-3.5 w-3.5 transition-transform duration-150',
+                              showAlibisInVoting && 'rotate-180',
+                            )}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      )}
+                    </div>
                     {snapshot.alibis.length === 0 ? (
                       <p className="relative z-10 text-sm text-ink-muted">No alibis were submitted.</p>
                     ) : (
-                      <div className="relative z-10 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div
+                        className={cn(
+                          'relative z-10 grid-cols-1 gap-3 sm:grid sm:grid-cols-2',
+                          phase === 'voting' && !showAlibisInVoting ? 'hidden sm:grid' : 'grid',
+                        )}
+                      >
                         {snapshot.alibis.map((alibi, i) => (
                           <motion.div
                             key={alibi.playerId}
@@ -921,9 +957,9 @@ export function GamePage() {
                   </div>
                 )}
 
-              {/* Phase: Voting — consequential selection & visible deadline */}
+              {/* Phase: Voting — prioritized above the fold on mobile */}
               {phase === 'voting' && (
-                <div className="rounded-[4px] border border-red-alert/50 border-t-2 border-t-red-alert bg-surface/95 p-5 sm:p-6">
+                <div className="order-first rounded-[4px] border border-red-alert/50 border-t-2 border-t-red-alert bg-surface/95 p-5 sm:order-none sm:p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="inline-flex items-center gap-2 font-noir text-3xl font-bold leading-none text-ink uppercase">
                       <Vote className="h-5 w-5 text-red-alert" aria-hidden="true" />
