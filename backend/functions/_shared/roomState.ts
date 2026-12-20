@@ -190,6 +190,84 @@ export async function isPlayerRoundParticipant(
   return Boolean(data);
 }
 
+async function fetchAuthoritativeRoomOrThrow(
+  supabase: SupabaseClient,
+  roomId: string,
+): Promise<AuthenticatedRoom> {
+  const { data: freshRoom, error: freshRoomErr } = await supabase
+    .from('rooms')
+    .select('*')
+    .eq('id', roomId)
+    .maybeSingle();
+
+  if (freshRoomErr) {
+    console.error('[trust-issues] finalizeRound re-fetch room error:', freshRoomErr);
+    throw new HttpError(500, 'INTERNAL_ERROR', 'Failed to refresh room state.');
+  }
+
+  if (!freshRoom) {
+    throw new HttpError(410, 'ROOM_EXPIRED', 'This room is no longer available.');
+  }
+
+  return freshRoom as AuthenticatedRoom;
+}
+
+async function completeRoomTransitionIfOwned(
+  supabase: SupabaseClient,
+  room: AuthenticatedRoom,
+  typedRound: RoundRecordDb,
+  results: RoundResults,
+  nowMs: number,
+): Promise<AuthenticatedRoom> {
+  const nowIso = new Date(nowMs).toISOString();
+  const roundStartedAtMs = room.round_started_at
+    ? new Date(room.round_started_at).getTime()
+    : new Date(typedRound.started_at).getTime();
+  const finalEndsAtIso = new Date(
+    Math.max(
+      nowMs + 5000,
+      getPhaseDeadlineMs(roundStartedAtMs, 'final-reveal'),
+    ),
+  ).toISOString();
+  const expiresAtIso = new Date(nowMs + ROOM_TTL_FINISHED_MS).toISOString();
+
+  const updatedRoomPatch = {
+    status: 'finished' as const,
+    current_phase: 'final-reveal' as GamePhaseId,
+    phase_ends_at: finalEndsAtIso,
+    last_activity_at: nowIso,
+    expires_at: expiresAtIso,
+  };
+
+  const { data: updatedRoom, error: roomUpdateErr } = await supabase
+    .from('rooms')
+    .update(updatedRoomPatch)
+    .eq('id', room.id)
+    .eq('status', 'in-round')
+    .eq('current_round_id', typedRound.id)
+    .select('*')
+    .maybeSingle();
+
+  if (roomUpdateErr) {
+    console.error('[trust-issues] finalizeRound update room error:', roomUpdateErr);
+    throw new HttpError(500, 'INTERNAL_ERROR', 'Failed to transition room to final reveal.');
+  }
+
+  if (updatedRoom) {
+    await broadcastPublicRoomEvent(room.code, 'results_revealed', {
+      roomCode: room.code,
+      roundId: typedRound.id,
+      results,
+      phaseEndsAt: finalEndsAtIso,
+      serverTime: nowIso,
+    });
+    return updatedRoom as AuthenticatedRoom;
+  }
+
+  // Room already transitioned away (e.g., reset by Play Again or started a newer round).
+  return await fetchAuthoritativeRoomOrThrow(supabase, room.id);
+}
+
 /**
  * Idempotent, server-authoritative round finalization.
  * Tallies votes, persists `result_summary` on `rounds`, transitions `rooms` to
@@ -215,8 +293,18 @@ export async function finalizeRoundIfNeeded(
 
   const typedRound = roundRow as RoundRecordDb;
 
-  // Already finalized — return stored authoritative result without double-broadcasting.
+  // Already finalized: recover any partial failure where `rooms` is still stuck on this round.
   if (typedRound.status === 'finished' && typedRound.result_summary) {
+    if (room.status === 'in-round' && room.current_round_id === typedRound.id) {
+      const recoveredRoom = await completeRoomTransitionIfOwned(
+        supabase,
+        room,
+        typedRound,
+        typedRound.result_summary,
+        Date.now(),
+      );
+      return { room: recoveredRoom, results: typedRound.result_summary };
+    }
     return { room, results: typedRound.result_summary };
   }
 
@@ -267,19 +355,9 @@ export async function finalizeRoundIfNeeded(
 
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
-  const roundStartedAtMs = room.round_started_at
-    ? new Date(room.round_started_at).getTime()
-    : new Date(typedRound.started_at).getTime();
-  const finalEndsAtIso = new Date(
-    Math.max(
-      nowMs + 5000,
-      getPhaseDeadlineMs(roundStartedAtMs, 'final-reveal'),
-    ),
-  ).toISOString();
-  const expiresAtIso = new Date(nowMs + ROOM_TTL_FINISHED_MS).toISOString();
 
   // Conditional update ensures only one concurrent caller persists & broadcasts first.
-  const { data: updatedRound } = await supabase
+  const { data: updatedRound, error: roundUpdateErr } = await supabase
     .from('rounds')
     .update({
       status: 'finished',
@@ -294,41 +372,45 @@ export async function finalizeRoundIfNeeded(
     .select('result_summary')
     .maybeSingle();
 
-  const updatedRoomPatch = {
-    status: 'finished' as const,
-    current_phase: 'final-reveal' as GamePhaseId,
-    phase_ends_at: finalEndsAtIso,
-    last_activity_at: nowIso,
-    expires_at: expiresAtIso,
-  };
-
-  await supabase.from('rooms').update(updatedRoomPatch).eq('id', room.id);
-
-  const nextRoom: AuthenticatedRoom = {
-    ...room,
-    ...updatedRoomPatch,
-  };
+  if (roundUpdateErr) {
+    console.error('[trust-issues] finalizeRound update round error:', roundUpdateErr);
+    throw new HttpError(500, 'INTERNAL_ERROR', 'Failed to finalize round results.');
+  }
 
   if (updatedRound) {
-    await broadcastPublicRoomEvent(room.code, 'results_revealed', {
-      roomCode: room.code,
-      roundId: typedRound.id,
+    const nextRoom = await completeRoomTransitionIfOwned(
+      supabase,
+      room,
+      typedRound,
       results,
-      phaseEndsAt: finalEndsAtIso,
-      serverTime: nowIso,
-    });
+      nowMs,
+    );
     return { room: nextRoom, results };
   }
 
-  // Another concurrent call won the race — fetch the winner's persisted summary.
-  const { data: freshRound } = await supabase
-    .from('rounds')
-    .select('result_summary')
-    .eq('id', typedRound.id)
-    .maybeSingle();
+  // Another concurrent call already finalized this round — never overwrite `rooms` or re-broadcast.
+  const [{ data: freshRound, error: freshRoundErr }, freshRoom] = await Promise.all([
+    supabase
+      .from('rounds')
+      .select('result_summary')
+      .eq('id', typedRound.id)
+      .maybeSingle(),
+    fetchAuthoritativeRoomOrThrow(supabase, room.id),
+  ]);
 
-  const winningResults = (freshRound?.result_summary as RoundResults | null) ?? results;
-  return { room: nextRoom, results: winningResults };
+  if (freshRoundErr) {
+    console.error('[trust-issues] finalizeRound re-fetch round error:', freshRoundErr);
+    throw new HttpError(500, 'INTERNAL_ERROR', 'Failed to refresh round results.');
+  }
+
+  if (!freshRound?.result_summary) {
+    throw new HttpError(500, 'INTERNAL_ERROR', 'Finalized round results are unavailable.');
+  }
+
+  return {
+    room: freshRoom,
+    results: freshRound.result_summary as RoundResults,
+  };
 }
 
 /**

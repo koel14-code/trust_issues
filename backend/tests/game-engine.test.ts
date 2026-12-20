@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { HttpError } from '../functions/_shared/http.ts';
+import { finalizeRoundIfNeeded } from '../functions/_shared/roomState.ts';
+import type { AuthenticatedRoom } from '../functions/_shared/auth.ts';
 import {
   areAlibisPublicInPhase,
   assignRoles,
@@ -222,4 +225,439 @@ test('lifecycle simulation: 4-player 60-second round flow', () => {
   });
   assert.equal(results.outcome, 'group-wins');
   assert.equal(results.culpritPlayerId, culprit.playerId);
+});
+
+// ---------------------------------------------------------------------------
+// Regression tests for P0 finalizeRoundIfNeeded / Play Again race condition
+// ---------------------------------------------------------------------------
+
+interface FakeRow {
+  [key: string]: unknown;
+}
+
+function createFakeSupabase(tables: Record<string, FakeRow[]>, hooks?: {
+  beforeUpdate?: (table: string, filters: Array<[string, unknown]>, patch: FakeRow) => void;
+  selectError?: (table: string, filters: Array<[string, unknown]>) => { message: string } | null;
+}) {
+  const roomUpdateCalls: Array<{ filters: Array<[string, unknown]>; patch: FakeRow; updated: number }> = [];
+  const roundUpdateCalls: Array<{ filters: Array<[string, unknown]>; patch: FakeRow; updated: number }> = [];
+
+  function matches(row: FakeRow, filters: Array<[string, unknown]>): boolean {
+    return filters.every(([col, val]) => row[col] === val);
+  }
+
+  function makeQuery(table: string) {
+    const filters: Array<[string, unknown]> = [];
+    let pendingPatch: FakeRow | null = null;
+
+    const execute = async () => {
+      const rows = tables[table] ?? [];
+      if (pendingPatch) {
+        hooks?.beforeUpdate?.(table, filters, pendingPatch);
+        const matched = rows.filter((r) => matches(r, filters));
+        for (const row of matched) {
+          Object.assign(row, pendingPatch);
+        }
+        if (table === 'rooms') {
+          roomUpdateCalls.push({ filters: [...filters], patch: pendingPatch, updated: matched.length });
+        } else if (table === 'rounds') {
+          roundUpdateCalls.push({ filters: [...filters], patch: pendingPatch, updated: matched.length });
+        }
+        return { data: matched.map((r) => ({ ...r })), error: null };
+      }
+      const err = hooks?.selectError?.(table, filters) ?? null;
+      if (err) {
+        return { data: [], error: err };
+      }
+      return { data: rows.filter((r) => matches(r, filters)).map((r) => ({ ...r })), error: null };
+    };
+
+    const builder = {
+      select() {
+        return builder;
+      },
+      update(patch: FakeRow) {
+        pendingPatch = patch;
+        return builder;
+      },
+      eq(col: string, val: unknown) {
+        filters.push([col, val]);
+        return builder;
+      },
+      order() {
+        return builder;
+      },
+      async maybeSingle() {
+        const res = await execute();
+        return { data: res.data[0] ?? null, error: res.error };
+      },
+      then(
+        onFulfilled?: (val: { data: FakeRow[]; error: { message: string } | null }) => unknown,
+        onRejected?: (err: unknown) => unknown,
+      ) {
+        return execute().then(onFulfilled, onRejected);
+      },
+    };
+    return builder;
+  }
+
+  return {
+    client: { from: (table: string) => makeQuery(table) } as unknown as Parameters<typeof finalizeRoundIfNeeded>[0],
+    roomUpdateCalls,
+    roundUpdateCalls,
+  };
+}
+
+function seedRaceFixtures(roundStatus: 'in-round' | 'finished' = 'in-round') {
+  const startedAt = new Date(Date.now() - 56_000).toISOString();
+  const room: AuthenticatedRoom = {
+    id: 'room-1',
+    code: 'RACE60',
+    status: 'in-round',
+    host_player_id: 'p1',
+    current_round_id: 'r1',
+    current_phase: 'voting',
+    round_started_at: startedAt,
+    phase_ends_at: new Date(Date.now() - 1_000).toISOString(),
+    round_number: 1,
+    created_at: startedAt,
+    last_activity_at: startedAt,
+    expires_at: new Date(Date.now() + 300_000).toISOString(),
+  };
+
+  const winningSummary = {
+    roundId: 'r1',
+    culpritPlayerId: 'p1',
+    culpritName: 'Maya',
+    detectivePlayerId: 'p2',
+    detectiveName: 'Dev',
+    detectiveClue: 'Warm charger',
+    voteCounts: { p1: 2, p2: 0, p3: 1 },
+    votes: [
+      { voterId: 'p2', targetPlayerId: 'p1' },
+      { voterId: 'p3', targetPlayerId: 'p1' },
+      { voterId: 'p1', targetPlayerId: 'p3' },
+    ],
+    topVotedPlayerIds: ['p1'],
+    outcome: 'group-wins',
+    reason: 'Case closed!',
+  };
+
+  const tables: Record<string, FakeRow[]> = {
+    rooms: [{ ...room }],
+    rounds: [
+      {
+        id: 'r1',
+        room_id: 'room-1',
+        incident_id: 'inc-1',
+        round_number: 1,
+        status: roundStatus,
+        started_at: startedAt,
+        ended_at: roundStatus === 'finished' ? startedAt : null,
+        revealed_culprit_player_id: roundStatus === 'finished' ? 'p1' : null,
+        outcome: roundStatus === 'finished' ? 'group-wins' : null,
+        outcome_reason: roundStatus === 'finished' ? 'Case closed!' : null,
+        result_summary: roundStatus === 'finished' ? winningSummary : null,
+      },
+    ],
+    incidents: [
+      {
+        id: 'inc-1',
+        headline: 'Test incident',
+        context: 'Test context',
+        location: 'Lab',
+        detective_clue: 'Warm charger',
+      },
+    ],
+    round_participants: [
+      { round_id: 'r1', player_id: 'p1', display_name: 'Maya' },
+      { round_id: 'r1', player_id: 'p2', display_name: 'Dev' },
+      { round_id: 'r1', player_id: 'p3', display_name: 'Ananya' },
+    ],
+    round_roles: [
+      { round_id: 'r1', player_id: 'p1', role: 'culprit', private_clue: null },
+      { round_id: 'r1', player_id: 'p2', role: 'detective', private_clue: 'Warm charger' },
+      { round_id: 'r1', player_id: 'p3', role: 'innocent', private_clue: null },
+    ],
+    round_votes: [
+      { round_id: 'r1', voter_id: 'p2', target_player_id: 'p1', submitted_at: startedAt },
+      { round_id: 'r1', voter_id: 'p3', target_player_id: 'p1', submitted_at: startedAt },
+      { round_id: 'r1', voter_id: 'p1', target_player_id: 'p3', submitted_at: startedAt },
+    ],
+  };
+
+  return { staleRoomSnapshot: room, tables, winningSummary };
+}
+
+test('finalizeRoundIfNeeded: stale request after Play Again never overwrites waiting room', async () => {
+  const { staleRoomSnapshot, tables, winningSummary } = seedRaceFixtures('in-round');
+
+  // Simulate: stale reveal-results reads round `r1` while `in-round`,
+  // then another request finalizes `r1` AND host clicks Play Again before stale caller updates.
+  let injectedRace = false;
+  const fake = createFakeSupabase(tables, {
+    beforeUpdate(table) {
+      if (table === 'rounds' && !injectedRace) {
+        injectedRace = true;
+        // Winner finished r1:
+        tables.rounds[0].status = 'finished';
+        tables.rounds[0].result_summary = winningSummary;
+        // Host clicked Play Again, resetting room to waiting:
+        tables.rooms[0].status = 'waiting';
+        tables.rooms[0].current_round_id = null;
+        tables.rooms[0].current_phase = null;
+      }
+    },
+  });
+
+  const prevDeno = (globalThis as { Deno?: unknown }).Deno;
+  const prevFetch = globalThis.fetch;
+  let broadcastCount = 0;
+  (globalThis as { Deno?: unknown }).Deno = { env: { get: (k: string) => (k === 'SUPABASE_URL' ? 'https://example.test' : 'test-key') } };
+  globalThis.fetch = (async () => {
+    broadcastCount += 1;
+    return new Response('ok', { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const out = await finalizeRoundIfNeeded(fake.client, staleRoomSnapshot);
+
+    assert.equal(fake.roomUpdateCalls.length, 0, 'stale caller must not update rooms table');
+    assert.equal(broadcastCount, 0, 'stale caller must not re-broadcast results_revealed');
+    assert.equal(tables.rooms[0].status, 'waiting', 'room must remain in waiting state');
+    assert.equal(tables.rooms[0].current_round_id, null);
+    assert.equal(out.room.status, 'waiting');
+    assert.equal(out.room.current_round_id, null);
+    assert.equal(out.results.outcome, 'group-wins');
+  } finally {
+    (globalThis as { Deno?: unknown }).Deno = prevDeno;
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('finalizeRoundIfNeeded: guarded rooms update never overwrites a newer round (r2)', async () => {
+  const { staleRoomSnapshot, tables } = seedRaceFixtures('in-round');
+
+  // Even if caller wins rounds(r1) update, room has already moved on to round r2.
+  const fake = createFakeSupabase(tables, {
+    beforeUpdate(table) {
+      if (table === 'rooms') {
+        tables.rooms[0].status = 'in-round';
+        tables.rooms[0].current_round_id = 'r2';
+        tables.rooms[0].current_phase = 'role-reveal';
+        tables.rooms[0].round_number = 2;
+      }
+    },
+  });
+
+  const prevDeno = (globalThis as { Deno?: unknown }).Deno;
+  const prevFetch = globalThis.fetch;
+  let broadcastCount = 0;
+  (globalThis as { Deno?: unknown }).Deno = { env: { get: (k: string) => (k === 'SUPABASE_URL' ? 'https://example.test' : 'test-key') } };
+  globalThis.fetch = (async () => {
+    broadcastCount += 1;
+    return new Response('ok', { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const out = await finalizeRoundIfNeeded(fake.client, staleRoomSnapshot);
+
+    assert.equal(fake.roomUpdateCalls.length, 1);
+    assert.equal(fake.roomUpdateCalls[0].updated, 0, 'guarded room update must match 0 rows for r2');
+    assert.equal(broadcastCount, 0, 'must not broadcast when room moved to r2');
+    assert.equal(tables.rooms[0].current_round_id, 'r2');
+    assert.equal(tables.rooms[0].current_phase, 'role-reveal');
+    assert.equal(out.room.current_round_id, 'r2');
+    assert.equal(out.room.current_phase, 'role-reveal');
+  } finally {
+    (globalThis as { Deno?: unknown }).Deno = prevDeno;
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('finalizeRoundIfNeeded: concurrent callers finalize and broadcast exactly once', async () => {
+  const { staleRoomSnapshot, tables } = seedRaceFixtures('in-round');
+  const fake = createFakeSupabase(tables);
+
+  const prevDeno = (globalThis as { Deno?: unknown }).Deno;
+  const prevFetch = globalThis.fetch;
+  let broadcastCount = 0;
+  (globalThis as { Deno?: unknown }).Deno = { env: { get: (k: string) => (k === 'SUPABASE_URL' ? 'https://example.test' : 'test-key') } };
+  globalThis.fetch = (async () => {
+    broadcastCount += 1;
+    return new Response('ok', { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const [a, b] = await Promise.all([
+      finalizeRoundIfNeeded(fake.client, staleRoomSnapshot),
+      finalizeRoundIfNeeded(fake.client, staleRoomSnapshot),
+    ]);
+
+    assert.equal(fake.roomUpdateCalls.length, 1, 'only the winning caller updates rooms');
+    assert.equal(fake.roomUpdateCalls[0].updated, 1);
+    assert.equal(broadcastCount, 1, 'results_revealed must be broadcast once');
+    assert.equal(a.room.status, 'finished');
+    assert.equal(b.room.status, 'finished');
+    assert.equal(a.results.outcome, 'group-wins');
+    assert.equal(b.results.outcome, 'group-wins');
+  } finally {
+    (globalThis as { Deno?: unknown }).Deno = prevDeno;
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('finalizeRoundIfNeeded: recovers partial failure when round is finished but room is still in-round', async () => {
+  const { staleRoomSnapshot, tables } = seedRaceFixtures('finished');
+  const fake = createFakeSupabase(tables);
+
+  const prevDeno = (globalThis as { Deno?: unknown }).Deno;
+  const prevFetch = globalThis.fetch;
+  let broadcastCount = 0;
+  (globalThis as { Deno?: unknown }).Deno = { env: { get: (k: string) => (k === 'SUPABASE_URL' ? 'https://example.test' : 'test-key') } };
+  globalThis.fetch = (async () => {
+    broadcastCount += 1;
+    return new Response('ok', { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const out = await finalizeRoundIfNeeded(fake.client, staleRoomSnapshot);
+
+    assert.equal(fake.roomUpdateCalls.length, 1);
+    assert.equal(fake.roomUpdateCalls[0].updated, 1);
+    assert.equal(broadcastCount, 1);
+    assert.equal(tables.rooms[0].status, 'finished');
+    assert.equal(tables.rooms[0].current_phase, 'final-reveal');
+    assert.equal(out.room.status, 'finished');
+    assert.equal(out.results.outcome, 'group-wins');
+  } finally {
+    (globalThis as { Deno?: unknown }).Deno = prevDeno;
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('finalizeRoundIfNeeded: retry after Play Again on finished round never overwrites waiting room', async () => {
+  const { staleRoomSnapshot, tables } = seedRaceFixtures('finished');
+  // Database room was already reset to waiting by Play Again.
+  tables.rooms[0].status = 'waiting';
+  tables.rooms[0].current_round_id = null;
+  tables.rooms[0].current_phase = null;
+
+  const fake = createFakeSupabase(tables);
+  const prevDeno = (globalThis as { Deno?: unknown }).Deno;
+  const prevFetch = globalThis.fetch;
+  let broadcastCount = 0;
+  (globalThis as { Deno?: unknown }).Deno = { env: { get: (k: string) => (k === 'SUPABASE_URL' ? 'https://example.test' : 'test-key') } };
+  globalThis.fetch = (async () => {
+    broadcastCount += 1;
+    return new Response('ok', { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const out = await finalizeRoundIfNeeded(fake.client, staleRoomSnapshot);
+
+    assert.equal(fake.roomUpdateCalls.length, 1);
+    assert.equal(fake.roomUpdateCalls[0].updated, 0);
+    assert.equal(broadcastCount, 0);
+    assert.equal(tables.rooms[0].status, 'waiting');
+    assert.equal(tables.rooms[0].current_round_id, null);
+    assert.equal(out.room.status, 'waiting');
+    assert.equal(out.room.current_round_id, null);
+  } finally {
+    (globalThis as { Deno?: unknown }).Deno = prevDeno;
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('finalizeRoundIfNeeded: retry on finished round never overwrites a newer Round 2', async () => {
+  const { staleRoomSnapshot, tables } = seedRaceFixtures('finished');
+  tables.rooms[0].status = 'in-round';
+  tables.rooms[0].current_round_id = 'r2';
+  tables.rooms[0].current_phase = 'role-reveal';
+  tables.rooms[0].round_number = 2;
+
+  const fake = createFakeSupabase(tables);
+  const prevDeno = (globalThis as { Deno?: unknown }).Deno;
+  const prevFetch = globalThis.fetch;
+  let broadcastCount = 0;
+  (globalThis as { Deno?: unknown }).Deno = { env: { get: (k: string) => (k === 'SUPABASE_URL' ? 'https://example.test' : 'test-key') } };
+  globalThis.fetch = (async () => {
+    broadcastCount += 1;
+    return new Response('ok', { status: 200 });
+  }) as typeof fetch;
+
+  try {
+    const out = await finalizeRoundIfNeeded(fake.client, staleRoomSnapshot);
+
+    assert.equal(fake.roomUpdateCalls.length, 1);
+    assert.equal(fake.roomUpdateCalls[0].updated, 0);
+    assert.equal(broadcastCount, 0);
+    assert.equal(tables.rooms[0].current_round_id, 'r2');
+    assert.equal(out.room.current_round_id, 'r2');
+    assert.equal(out.room.current_phase, 'role-reveal');
+  } finally {
+    (globalThis as { Deno?: unknown }).Deno = prevDeno;
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test('finalizeRoundIfNeeded: surfaces explicit errors on room/round re-fetch failure and deleted room', async () => {
+  // Case 1: room re-fetch DB error on partial recovery fallback
+  {
+    const { staleRoomSnapshot, tables } = seedRaceFixtures('finished');
+    tables.rooms[0].status = 'waiting';
+    tables.rooms[0].current_round_id = null;
+
+    const fake = createFakeSupabase(tables, {
+      selectError(table) {
+        return table === 'rooms' ? { message: 'db timeout' } : null;
+      },
+    });
+
+    await assert.rejects(
+      () => finalizeRoundIfNeeded(fake.client, staleRoomSnapshot),
+      (err: unknown) => err instanceof HttpError && err.status === 500 && err.code === 'INTERNAL_ERROR',
+    );
+  }
+
+  // Case 2: room deleted by cleanup before re-fetch => 410 ROOM_EXPIRED (never recreates)
+  {
+    const { staleRoomSnapshot, tables } = seedRaceFixtures('finished');
+    tables.rooms = [];
+
+    const fake = createFakeSupabase(tables);
+    await assert.rejects(
+      () => finalizeRoundIfNeeded(fake.client, staleRoomSnapshot),
+      (err: unknown) => err instanceof HttpError && err.status === 410 && err.code === 'ROOM_EXPIRED',
+    );
+    assert.equal(tables.rooms.length, 0);
+  }
+
+  // Case 3: round re-fetch DB error after losing conditional update
+  {
+    const { staleRoomSnapshot, tables, winningSummary } = seedRaceFixtures('in-round');
+    let lostRace = false;
+    let failedRoundRefetch = false;
+    const fake = createFakeSupabase(tables, {
+      beforeUpdate(table) {
+        if (table === 'rounds' && !lostRace) {
+          lostRace = true;
+          tables.rounds[0].status = 'finished';
+          tables.rounds[0].result_summary = winningSummary;
+        }
+      },
+      selectError(table) {
+        if (table === 'rounds' && lostRace && !failedRoundRefetch) {
+          failedRoundRefetch = true;
+          return { message: 'round read failed' };
+        }
+        return null;
+      },
+    });
+
+    await assert.rejects(
+      () => finalizeRoundIfNeeded(fake.client, staleRoomSnapshot),
+      (err: unknown) => err instanceof HttpError && err.status === 500 && err.code === 'INTERNAL_ERROR',
+    );
+  }
 });
