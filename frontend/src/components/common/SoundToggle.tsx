@@ -92,7 +92,7 @@ export function SoundToggle({ className, popoverAlign = 'right' }: SoundTogglePr
         aria-label="Adjust audio levels"
         title="Audio levels"
         className={cn(
-          'pressable inline-flex h-10 w-8 items-center justify-center rounded-[3px] border border-white/10 bg-[#080808]/75 text-ink-dim backdrop-blur-sm transition-colors hover:border-white/28 hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-lime-neon',
+          'pressable inline-flex h-10 w-10 items-center justify-center rounded-[3px] border border-white/10 bg-[#080808]/75 text-ink-dim backdrop-blur-sm transition-colors hover:border-white/28 hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-lime-neon',
           mixerOpen && 'border-white/30 text-ink',
         )}
       >
@@ -123,7 +123,7 @@ export function SoundToggle({ className, popoverAlign = 'right' }: SoundTogglePr
                 max={100}
                 value={Math.round(sfxVolume * 100)}
                 onChange={(e) => setSfxVolume(Number(e.target.value) / 100)}
-                className="mt-1.5 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/14 accent-[#FF4057]"
+                className="mt-1 h-7 w-full cursor-pointer appearance-none rounded-full bg-transparent py-2.5 accent-[#FF4057] [&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-white/16 [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#FF4057] [&::-moz-range-track]:h-2 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-white/16 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-[#FF4057]"
               />
             </div>
 
@@ -141,7 +141,7 @@ export function SoundToggle({ className, popoverAlign = 'right' }: SoundTogglePr
                 max={100}
                 value={Math.round(ambienceVolume * 100)}
                 onChange={(e) => setAmbienceVolume(Number(e.target.value) / 100)}
-                className="mt-1.5 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/14 accent-[#FF4057]"
+                className="mt-1 h-7 w-full cursor-pointer appearance-none rounded-full bg-transparent py-2.5 accent-[#FF4057] [&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-white/16 [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#FF4057] [&::-moz-range-track]:h-2 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-white/16 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-[#FF4057]"
               />
             </div>
 

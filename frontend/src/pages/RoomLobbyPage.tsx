@@ -241,19 +241,20 @@ export function RoomLobbyPage() {
       : 'bg-red-alert reticle-pulse';
 
   return (
-    <div className="relative flex min-h-[100svh] flex-col overflow-hidden bg-[#060608] text-ink">
+    <div className="relative flex min-h-[100svh] flex-col overflow-x-clip bg-[#060608] text-ink">
       <CrimeBoardBackdrop className="fixed inset-0" />
 
       {/* Minimal Interrogation Room header */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#060608]/80 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-4">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#060608]/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <Link
               to={ROUTES.HOME}
               className="shrink-0 rounded-[3px] py-1 focus-visible:outline-2 focus-visible:outline-lime-neon"
               aria-label="TRUST ISSUES Home"
             >
-              <BrandMark />
+              <BrandMark compact className="sm:hidden" />
+              <BrandMark className="hidden sm:inline-flex" />
             </Link>
 
             <span className="hidden h-5 w-px bg-white/12 sm:block" aria-hidden="true" />
@@ -282,7 +283,7 @@ export function RoomLobbyPage() {
 
       <main
         id="main-content"
-        className="relative z-20 mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12 lg:px-8"
+        className="relative z-20 mx-auto w-full max-w-5xl flex-1 px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-8 sm:px-6 sm:py-12 lg:px-8"
       >
         {/* Mobile status line */}
         <div className="mb-4 flex items-center gap-2 font-display text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase sm:hidden">
@@ -297,7 +298,7 @@ export function RoomLobbyPage() {
               <p className="font-display text-[11px] font-bold tracking-[0.22em] text-red-soft uppercase">
                 The Interrogation Room
               </p>
-              <h1 className="mt-2 font-noir text-[clamp(3.25rem,14vw,5.5rem)] font-extrabold leading-[0.86] tracking-[0.16em] text-ink">
+              <h1 className="mt-2 break-all font-noir text-[clamp(2.4rem,13vw,5.5rem)] font-extrabold leading-[0.86] tracking-[0.1em] text-ink sm:tracking-[0.16em]">
                 {roomCode}
               </h1>
 
@@ -464,7 +465,7 @@ export function RoomLobbyPage() {
                             className="h-11 w-11 shrink-0 sm:h-12 sm:w-12"
                           />
                           <div className="min-w-0">
-                            <span className="block font-display text-[10px] font-semibold tracking-[0.14em] text-ink-dim uppercase tabular-nums">
+                            <span className="block font-display text-[11px] font-semibold tracking-[0.12em] text-ink-dim uppercase tabular-nums sm:text-[10px] sm:tracking-[0.14em]">
                               Suspect {String(index + 1).padStart(2, '0')}
                             </span>
                             <p className="truncate font-display text-base font-bold text-ink">

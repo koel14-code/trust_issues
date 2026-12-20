@@ -20,9 +20,6 @@ export function Navbar({ onCreateRoom }: NavbarProps) {
   const isHome = location.pathname === ROUTES.HOME;
   const isJoin = location.pathname === ROUTES.JOIN;
 
-  const howToPlayHref = isHome ? '#how-to-play' : `${ROUTES.HOME}#how-to-play`;
-  const aboutHref = isHome ? '#about' : `${ROUTES.HOME}#about`;
-
   const closeMenu = (restoreFocus = false) => {
     setMenuOpen(false);
     if (restoreFocus) {
@@ -69,16 +66,14 @@ export function Navbar({ onCreateRoom }: NavbarProps) {
         {/* Desktop navigation */}
         <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
           <Link
-            to={howToPlayHref}
-            className="font-display text-xs font-semibold tracking-[0.1em] text-ink-muted uppercase transition-colors hover:text-ink"
+            to={ROUTES.HOME}
+            className={cn(
+              'font-display text-xs font-semibold tracking-[0.1em] uppercase transition-colors hover:text-ink',
+              isHome ? 'text-red-soft' : 'text-ink-muted',
+            )}
+            aria-current={isHome ? 'page' : undefined}
           >
-            How to Play
-          </Link>
-          <Link
-            to={aboutHref}
-            className="font-display text-xs font-semibold tracking-[0.1em] text-ink-muted uppercase transition-colors hover:text-ink"
-          >
-            Case File
+            Home
           </Link>
           <Link
             to={ROUTES.JOIN}
@@ -137,18 +132,11 @@ export function Navbar({ onCreateRoom }: NavbarProps) {
             >
               <nav className="flex flex-col divide-y divide-white/8" aria-label="Mobile navigation">
                 <Link
-                  to={howToPlayHref}
+                  to={ROUTES.HOME}
                   onClick={() => closeMenu()}
                   className="py-3.5 font-display text-sm font-semibold tracking-[0.08em] text-ink-muted uppercase transition-colors hover:text-ink"
                 >
-                  How to Play
-                </Link>
-                <Link
-                  to={aboutHref}
-                  onClick={() => closeMenu()}
-                  className="py-3.5 font-display text-sm font-semibold tracking-[0.08em] text-ink-muted uppercase transition-colors hover:text-ink"
-                >
-                  Case File
+                  Home
                 </Link>
               </nav>
 

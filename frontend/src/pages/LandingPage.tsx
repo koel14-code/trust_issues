@@ -87,7 +87,7 @@ export function LandingPage() {
   return (
     <div className="relative flex min-h-[100svh] flex-col overflow-hidden bg-void text-ink">
       {/* Layered dark-noir atmospheric backdrop — loops continuously, smoothly fades out on action */}
-      <div className="fixed right-5 top-5 z-30 sm:right-7 sm:top-7">
+      <div className="fixed right-[calc(1.25rem+env(safe-area-inset-right))] top-[calc(1.25rem+env(safe-area-inset-top))] z-30 sm:right-7 sm:top-7">
         <SoundToggle />
       </div>
 
@@ -121,19 +121,19 @@ export function LandingPage() {
         )}
       >
         <span
-          className="hero-tick-breathe pointer-events-none fixed left-4 top-4 z-10 h-5 w-5 border-l border-t border-white/20 sm:left-7 sm:top-7 sm:h-7 sm:w-7"
+          className="hero-tick-breathe pointer-events-none fixed left-[calc(1rem+env(safe-area-inset-left))] top-[calc(1rem+env(safe-area-inset-top))] z-10 h-5 w-5 border-l border-t border-white/20 sm:left-7 sm:top-7 sm:h-7 sm:w-7"
           style={{ animationDuration: '8.2s', animationDelay: '0s' }}
         />
         <span
-          className="hero-tick-breathe pointer-events-none fixed right-4 top-4 z-10 h-5 w-5 border-r border-t border-red-alert/45 sm:right-7 sm:top-7 sm:h-7 sm:w-7"
+          className="hero-tick-breathe pointer-events-none fixed right-[calc(1rem+env(safe-area-inset-right))] top-[calc(1rem+env(safe-area-inset-top))] z-10 h-5 w-5 border-r border-t border-red-alert/45 sm:right-7 sm:top-7 sm:h-7 sm:w-7"
           style={{ animationDuration: '9.8s', animationDelay: '-2.6s' }}
         />
         <span
-          className="hero-tick-breathe pointer-events-none fixed bottom-4 left-4 z-10 h-5 w-5 border-b border-l border-red-alert/45 sm:bottom-7 sm:left-7 sm:h-7 sm:w-7"
+          className="hero-tick-breathe pointer-events-none fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-[calc(1rem+env(safe-area-inset-left))] z-10 h-5 w-5 border-b border-l border-red-alert/45 sm:bottom-7 sm:left-7 sm:h-7 sm:w-7"
           style={{ animationDuration: '11.4s', animationDelay: '-5.1s' }}
         />
         <span
-          className="hero-tick-breathe pointer-events-none fixed bottom-4 right-4 z-10 h-5 w-5 border-b border-r border-white/20 sm:bottom-7 sm:right-7 sm:h-7 sm:w-7"
+          className="hero-tick-breathe pointer-events-none fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[calc(1rem+env(safe-area-inset-right))] z-10 h-5 w-5 border-b border-r border-white/20 sm:bottom-7 sm:right-7 sm:h-7 sm:w-7"
           style={{ animationDuration: '8.9s', animationDelay: '-3.7s' }}
         />
       </div>

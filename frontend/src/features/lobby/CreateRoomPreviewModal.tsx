@@ -74,9 +74,11 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
     document.body.style.overflow = 'hidden';
 
     const rafId = window.requestAnimationFrame(() => {
-      if (nameInputRef.current) {
+      const isFinePointer = window.matchMedia?.('(pointer: fine)').matches ?? false;
+      if (isFinePointer && nameInputRef.current) {
         nameInputRef.current.focus();
       } else {
+        // Avoid auto-opening the mobile keyboard before the case file settles.
         overlayRef.current?.focus();
       }
     });
@@ -185,7 +187,7 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
           />
 
           {/* Minimal floating top bar */}
-          <div className="relative z-20 mx-auto flex h-16 w-full max-w-6xl shrink-0 items-center justify-between px-4 sm:px-6 lg:px-8">
+          <div className="relative z-20 mx-auto flex h-[calc(4rem+env(safe-area-inset-top))] w-full max-w-6xl shrink-0 items-center justify-between px-4 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8">
             <span className="inline-flex items-center gap-2 font-display text-[11px] font-semibold tracking-[0.16em] text-ink-muted uppercase">
               <span
                 className={cn(
@@ -212,7 +214,7 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
           </div>
 
           {/* Transparent classified case-file form floating over the investigation wall */}
-          <div className="relative z-20 flex flex-1 flex-col items-center justify-center px-5 pb-14 pt-6 sm:px-8">
+          <div className="relative z-20 flex flex-1 flex-col items-center justify-center px-5 pb-[calc(3.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-8 sm:pb-14">
             <motion.div
               initial={
                 shouldReduceMotion

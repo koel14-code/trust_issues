@@ -146,12 +146,12 @@ export function FinalRevealScreen({
           </motion.div>
 
           {/* Culprit name + one-shot glitch + bold GUILTY stamp */}
-          <div className="relative mt-5 inline-flex flex-col items-center">
+          <div className="relative mt-5 inline-flex w-full max-w-full flex-col items-center">
             <motion.h2
               initial={shouldReduceMotion ? false : { opacity: 0, scale: 1.06, y: 6 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: d(0.34), delay: d(0.24), ease: EASE_OUT_EXPO }}
-              className="font-noir text-[clamp(3.25rem,15vw,5.75rem)] font-extrabold leading-[0.86] tracking-[0.02em] text-ink uppercase drop-shadow-[0_0_32px_rgba(232,35,60,0.48)]"
+              className="max-w-full break-words font-noir text-[clamp(2.35rem,13vw,5.75rem)] font-extrabold leading-[0.88] tracking-[0.02em] text-ink uppercase [overflow-wrap:anywhere] drop-shadow-[0_0_32px_rgba(232,35,60,0.48)]"
             >
               <GlitchText
                 text={results.culpritName}
@@ -269,8 +269,8 @@ export function FinalRevealScreen({
                 key={player.id}
                 className={cn(
                   'py-3.5',
-                  isCulprit && 'border-l-2 border-l-red-alert pl-3 -ml-3',
-                  isDetective && 'border-l-2 border-l-purple-electric pl-3 -ml-3',
+                  isCulprit && 'border-l-2 border-l-red-alert bg-red-alert/[0.04] px-2.5',
+                  isDetective && 'border-l-2 border-l-purple-electric bg-purple-electric/[0.05] px-2.5',
                 )}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">

@@ -96,7 +96,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:items-end"
+        className="pointer-events-none fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:items-end"
       >
         <AnimatePresence initial={false}>
           {toasts.map((item) => (
@@ -127,9 +127,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => dismissToast(item.id)}
                 aria-label="Dismiss notification"
-                className="pressable inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] text-ink-muted hover:bg-white/8 hover:text-ink cursor-pointer"
+                className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[3px] text-ink-muted hover:bg-white/8 hover:text-ink cursor-pointer"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             </motion.div>
           ))}
