@@ -37,28 +37,12 @@ export function LandingPage() {
         className="pointer-events-none fixed bottom-4 right-4 z-10 h-5 w-5 border-b border-r border-white/20 sm:bottom-7 sm:right-7 sm:h-7 sm:w-7"
       />
 
-      {/* Dominant central masked-suspect silhouette with calm atmospheric drift */}
+      {/* Dominant central masked-suspect silhouette — kept stationary so only the yellow lenses pulse */}
       <motion.div
         aria-hidden="true"
-        initial={shouldReduceMotion ? { opacity: 0.22 } : { opacity: 0, scale: 0.96 }}
-        animate={
-          shouldReduceMotion
-            ? { opacity: 0.22 }
-            : {
-                opacity: 0.26,
-                scale: [1, 1.028, 1],
-                y: [0, -6, 0],
-              }
-        }
-        transition={
-          shouldReduceMotion
-            ? { duration: 0.2 }
-            : {
-                opacity: { duration: 0.9, ease: EASE_OUT_EXPO },
-                scale: { duration: 11, repeat: Infinity, ease: 'easeInOut' },
-                y: { duration: 11, repeat: Infinity, ease: 'easeInOut' },
-              }
-        }
+        initial={shouldReduceMotion ? { opacity: 0.7 } : { opacity: 0 }}
+        animate={{ opacity: 0.72 }}
+        transition={{ duration: shouldReduceMotion ? 0.2 : 0.7, ease: EASE_OUT_EXPO }}
         className="pointer-events-none fixed left-1/2 top-1/2 z-0 -translate-x-1/2 -translate-y-1/2"
       >
         <SuspectEmblem className="h-[320px] w-[320px] sm:h-[460px] sm:w-[460px] lg:h-[580px] lg:w-[580px]" />
