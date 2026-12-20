@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Plus } from 'lucide-react';
 import { NoirAtmosphere } from '../components/common/NoirAtmosphere';
@@ -9,33 +9,123 @@ import { SuspectEmblem } from '../features/gameplay/SuspectEmblem';
 import { CreateRoomPreviewModal } from '../features/lobby/CreateRoomPreviewModal';
 import { ROUTES } from '../constants/routes';
 import { EASE_OUT_EXPO } from '../lib/motion';
+import { cn } from '../lib/cn';
+
+const EXIT_TRANSITION_MS = 280;
+const PAUSE_AFTER_MODAL_MS = 420;
 
 export function LandingPage() {
+  const navigate = useNavigate();
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [atmospherePaused, setAtmospherePaused] = useState(false);
+  const [leavingToJoin, setLeavingToJoin] = useState(false);
   const shouldReduceMotion = useReducedMotion();
+
+  const pauseTimerRef = useRef<number | null>(null);
+  const joinTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pauseTimerRef.current !== null) window.clearTimeout(pauseTimerRef.current);
+      if (joinTimerRef.current !== null) window.clearTimeout(joinTimerRef.current);
+    };
+  }, []);
+
+  const isTransitioningOut = createModalOpen || leavingToJoin;
+
+  const handleOpenCreate = () => {
+    if (leavingToJoin) return;
+    setCreateModalOpen(true);
+    if (pauseTimerRef.current !== null) window.clearTimeout(pauseTimerRef.current);
+    pauseTimerRef.current = window.setTimeout(
+      () => setAtmospherePaused(true),
+      shouldReduceMotion ? 0 : PAUSE_AFTER_MODAL_MS,
+    );
+  };
+
+  const handleCloseCreate = () => {
+    if (pauseTimerRef.current !== null) {
+      window.clearTimeout(pauseTimerRef.current);
+      pauseTimerRef.current = null;
+    }
+    setAtmospherePaused(false);
+    setCreateModalOpen(false);
+  };
+
+  const handleJoinClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    // Preserve native link behavior for modified clicks (new tab, middle click, etc.).
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    if (shouldReduceMotion) return;
+
+    event.preventDefault();
+    if (leavingToJoin) return;
+
+    setLeavingToJoin(true);
+    if (joinTimerRef.current !== null) window.clearTimeout(joinTimerRef.current);
+    joinTimerRef.current = window.setTimeout(() => {
+      navigate(ROUTES.JOIN);
+    }, EXIT_TRANSITION_MS);
+  };
 
   return (
     <div className="relative flex min-h-[100svh] flex-col overflow-hidden bg-void text-ink">
-      {/* Layered dark-noir atmospheric backdrop (grain, crimson cone, drifting hairline grid, vignette) */}
-      <NoirAtmosphere intensity="hero" showGrid showScanline />
+      {/* Layered dark-noir atmospheric backdrop — loops continuously, smoothly fades out on action */}
+      <motion.div
+        aria-hidden="true"
+        animate={{
+          opacity: isTransitioningOut ? 0 : 1,
+          scale: isTransitioningOut && !shouldReduceMotion ? 1.03 : 1,
+        }}
+        transition={{
+          duration: shouldReduceMotion ? 0.12 : isTransitioningOut ? 0.34 : 0.42,
+          ease: EASE_OUT_EXPO,
+        }}
+        className="pointer-events-none absolute inset-0"
+      >
+        <NoirAtmosphere
+          intensity="hero"
+          showGrid
+          showScanline
+          paused={atmospherePaused}
+        />
+      </motion.div>
 
-      {/* Subtle architectural viewport corner ticks */}
-      <span
+      {/* Subtle architectural viewport corner ticks — staggered calm breathing */}
+      <div
         aria-hidden="true"
-        className="pointer-events-none fixed left-4 top-4 z-10 h-5 w-5 border-l border-t border-white/20 sm:left-7 sm:top-7 sm:h-7 sm:w-7"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none fixed right-4 top-4 z-10 h-5 w-5 border-r border-t border-red-alert/45 sm:right-7 sm:top-7 sm:h-7 sm:w-7"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none fixed bottom-4 left-4 z-10 h-5 w-5 border-b border-l border-red-alert/45 sm:bottom-7 sm:left-7 sm:h-7 sm:w-7"
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none fixed bottom-4 right-4 z-10 h-5 w-5 border-b border-r border-white/20 sm:bottom-7 sm:right-7 sm:h-7 sm:w-7"
-      />
+        className={cn(
+          'pointer-events-none transition-opacity duration-300',
+          isTransitioningOut ? 'opacity-0' : 'opacity-100',
+          atmospherePaused && 'atmosphere-paused',
+        )}
+      >
+        <span
+          className="hero-tick-breathe pointer-events-none fixed left-4 top-4 z-10 h-5 w-5 border-l border-t border-white/20 sm:left-7 sm:top-7 sm:h-7 sm:w-7"
+          style={{ animationDuration: '8.2s', animationDelay: '0s' }}
+        />
+        <span
+          className="hero-tick-breathe pointer-events-none fixed right-4 top-4 z-10 h-5 w-5 border-r border-t border-red-alert/45 sm:right-7 sm:top-7 sm:h-7 sm:w-7"
+          style={{ animationDuration: '9.8s', animationDelay: '-2.6s' }}
+        />
+        <span
+          className="hero-tick-breathe pointer-events-none fixed bottom-4 left-4 z-10 h-5 w-5 border-b border-l border-red-alert/45 sm:bottom-7 sm:left-7 sm:h-7 sm:w-7"
+          style={{ animationDuration: '11.4s', animationDelay: '-5.1s' }}
+        />
+        <span
+          className="hero-tick-breathe pointer-events-none fixed bottom-4 right-4 z-10 h-5 w-5 border-b border-r border-white/20 sm:bottom-7 sm:right-7 sm:h-7 sm:w-7"
+          style={{ animationDuration: '8.9s', animationDelay: '-3.7s' }}
+        />
+      </div>
 
       {/* Dominant central masked-suspect silhouette — kept stationary so only the yellow lenses pulse */}
       <motion.div
@@ -49,8 +139,16 @@ export function LandingPage() {
       </motion.div>
 
       {/* Main full-viewport title composition — zero scroll required */}
-      <main
+      <motion.main
         id="main-content"
+        animate={{
+          opacity: isTransitioningOut ? 0 : 1,
+          y: isTransitioningOut && !shouldReduceMotion ? -10 : 0,
+        }}
+        transition={{
+          duration: shouldReduceMotion ? 0.12 : isTransitioningOut ? 0.26 : 0.34,
+          ease: EASE_OUT_EXPO,
+        }}
         className="relative z-20 flex flex-1 flex-col items-center justify-center px-5 py-10 text-center sm:px-8"
       >
         <div className="flex w-full max-w-4xl flex-col items-center">
@@ -74,14 +172,21 @@ export function LandingPage() {
             </motion.span>
           </h1>
 
-          {/* Razor crimson divider line */}
+          {/* Razor crimson divider line — subtly breathes continuously after reveal */}
           <motion.span
             aria-hidden="true"
             initial={shouldReduceMotion ? { scaleX: 1, opacity: 1 } : { scaleX: 0, opacity: 0 }}
             animate={{ scaleX: 1, opacity: 1 }}
             transition={{ duration: 0.48, delay: 0.16, ease: EASE_OUT_EXPO }}
-            className="mt-6 h-[2px] w-20 bg-gradient-to-r from-transparent via-red-alert to-transparent sm:mt-8 sm:w-28"
-          />
+            className="mt-6 block h-[2px] w-20 sm:mt-8 sm:w-28"
+          >
+            <span
+              className={cn(
+                'hero-rule-breathe block h-full w-full bg-gradient-to-r from-transparent via-red-alert to-transparent',
+                atmospherePaused && 'atmosphere-paused',
+              )}
+            />
+          </motion.span>
 
           {/* Tagline */}
           <motion.p
@@ -102,7 +207,8 @@ export function LandingPage() {
           >
             <Button
               size="lg"
-              onClick={() => setCreateModalOpen(true)}
+              onClick={handleOpenCreate}
+              disabled={leavingToJoin}
               className="group h-13 w-full px-8 font-display text-sm font-bold tracking-[0.14em] uppercase sm:w-52"
             >
               <Plus
@@ -114,6 +220,8 @@ export function LandingPage() {
 
             <Link
               to={ROUTES.JOIN}
+              onClick={handleJoinClick}
+              aria-disabled={leavingToJoin || undefined}
               className={buttonClassName({
                 variant: 'secondary',
                 size: 'lg',
@@ -129,11 +237,11 @@ export function LandingPage() {
             </Link>
           </motion.div>
         </div>
-      </main>
+      </motion.main>
 
       <CreateRoomPreviewModal
         open={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
+        onClose={handleCloseCreate}
       />
     </div>
   );

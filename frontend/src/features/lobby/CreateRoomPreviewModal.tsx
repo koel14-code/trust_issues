@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Loader2, X } from 'lucide-react';
-import { CrimeBoardBackdrop } from '../../components/common/CrimeBoardBackdrop';
+import { InvestigationBoardBackdrop } from '../../components/common/InvestigationBoardBackdrop';
 import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../components/ui/Toast';
@@ -34,8 +34,13 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
   const shouldReduceMotion = useReducedMotion();
 
   const [displayName, setDisplayName] = useState('');
+  const [nameFocused, setNameFocused] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const trimmedName = displayName.trim();
+  const aliasReady = trimmedName.length >= 2 && trimmedName.length <= DISPLAY_NAME_MAX;
+  const aliasProgress = Math.min(1, displayName.length / DISPLAY_NAME_MAX);
 
   const titleId = useId();
   const descId = useId();
@@ -163,9 +168,14 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: shouldReduceMotion ? 0.12 : 0.24, ease: EASE_OUT_EXPO }}
-          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#060608] text-ink focus:outline-none"
+          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#080808] text-ink focus:outline-none"
         >
-          <CrimeBoardBackdrop className="fixed inset-0" />
+          <InvestigationBoardBackdrop
+            mode="create"
+            activeInput={nameFocused || displayName.length > 0}
+            transitioning={loading}
+            className="fixed inset-0"
+          />
 
           {/* Minimal floating top bar */}
           <div className="relative z-20 mx-auto flex h-16 w-full max-w-6xl shrink-0 items-center justify-between px-4 sm:px-6 lg:px-8">
@@ -173,7 +183,7 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
               <span
                 className={cn(
                   'h-1.5 w-1.5 rounded-full',
-                  isSupabaseConfigured ? 'bg-lime-neon' : 'bg-red-alert',
+                  isSupabaseConfigured ? 'bg-lime-neon' : 'bg-[#FF4057]',
                 )}
                 aria-hidden="true"
               />
@@ -191,28 +201,82 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
             </button>
           </div>
 
-          {/* Transparent floating form over the detective evidence wall */}
+          {/* Transparent classified case-file form floating over the investigation wall */}
           <div className="relative z-20 flex flex-1 flex-col items-center justify-center px-5 pb-14 pt-6 sm:px-8">
             <motion.div
-              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-              transition={{ duration: shouldReduceMotion ? 0.12 : 0.32, ease: EASE_OUT_EXPO }}
-              className="w-full max-w-md"
+              initial={
+                shouldReduceMotion
+                  ? { opacity: 1 }
+                  : { opacity: 0, y: 18, clipPath: 'inset(0% 0% 14% 0%)' }
+              }
+              animate={
+                shouldReduceMotion
+                  ? { opacity: 1 }
+                  : { opacity: 1, y: 0, clipPath: 'inset(0% 0% 0% 0%)' }
+              }
+              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+              transition={{ duration: shouldReduceMotion ? 0.12 : 0.44, ease: EASE_OUT_EXPO }}
+              className="relative w-full max-w-md py-6 sm:px-6 sm:py-8"
             >
+              {/* Restrained dossier corner registration marks */}
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none absolute left-0 top-0 h-5 w-5 border-l border-t transition-colors duration-300',
+                  loading || aliasReady ? 'border-[#FF4057]/85' : 'border-white/22',
+                )}
+              />
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none absolute right-0 top-0 h-5 w-5 border-r border-t transition-colors duration-300',
+                  loading || aliasReady ? 'border-[#FF4057]/85' : 'border-white/22',
+                )}
+              />
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none absolute bottom-0 left-0 h-5 w-5 border-b border-l transition-colors duration-300',
+                  loading || aliasReady ? 'border-[#FF4057]/85' : 'border-white/22',
+                )}
+              />
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none absolute bottom-0 right-0 h-5 w-5 border-b border-r transition-colors duration-300',
+                  loading || aliasReady ? 'border-[#FF4057]/85' : 'border-white/22',
+                )}
+              />
+
               <div className="text-center">
-                <p className="font-display text-[11px] font-bold tracking-[0.22em] text-red-soft uppercase">
-                  New Case File
-                </p>
+                <div className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.22em] text-[#ff7383] uppercase">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'h-1.5 w-1.5 rounded-full transition-colors duration-300',
+                      loading
+                        ? 'bg-[#FF4057] shadow-[0_0_10px_#FF4057]'
+                        : aliasReady
+                          ? 'bg-[#FF4057]'
+                          : 'bg-[#FF4057]/55',
+                    )}
+                  />
+                  <span>{loading ? 'Sealing Case File' : 'Classified · New Case'}</span>
+                </div>
+
                 <h2
                   id={titleId}
-                  className="mt-2 font-noir text-[clamp(3.25rem,13vw,4.75rem)] font-extrabold leading-[0.88] tracking-[0.02em] text-ink uppercase"
+                  className="mt-2 font-noir text-[clamp(3.25rem,13vw,4.75rem)] font-extrabold leading-[0.88] tracking-[0.02em] text-[#f4f3ef] uppercase"
                 >
                   Open a Case
                 </h2>
-                <span
+
+                <motion.span
                   aria-hidden="true"
-                  className="mx-auto mt-4 block h-[2px] w-14 bg-red-alert"
+                  initial={shouldReduceMotion ? false : { scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ duration: 0.42, delay: 0.14, ease: EASE_OUT_EXPO }}
+                  className="mx-auto mt-4 block h-[2px] w-14 origin-center bg-[#FF4057]"
                 />
                 <p id={descId} className="mt-4 text-sm text-ink-muted">
                   Zero login required. Pick your alias and get a shareable room code.
@@ -224,40 +288,67 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
                   <div className="flex items-baseline justify-between gap-2">
                     <label
                       htmlFor={nameInputId}
-                      className="font-display text-[11px] font-semibold tracking-[0.16em] text-ink-muted uppercase"
+                      className={cn(
+                        'font-display text-[11px] font-semibold tracking-[0.16em] uppercase transition-colors duration-200',
+                        nameFocused || aliasReady ? 'text-[#f4f3ef]' : 'text-ink-muted',
+                      )}
                     >
                       Your Alias
                     </label>
                     <span
-                      className="font-display text-[11px] tabular-nums text-ink-dim"
+                      className={cn(
+                        'font-mono text-[10px] tracking-[0.12em] uppercase transition-colors duration-200',
+                        aliasReady ? 'text-[#ff7383]' : 'text-ink-dim',
+                      )}
                       aria-hidden="true"
                     >
-                      {displayName.length}/{DISPLAY_NAME_MAX}
+                      {aliasReady
+                        ? `Logged · ${displayName.length}/${DISPLAY_NAME_MAX}`
+                        : `Awaiting · ${displayName.length}/${DISPLAY_NAME_MAX}`}
                     </span>
                   </div>
 
-                  <input
-                    ref={nameInputRef}
-                    id={nameInputId}
-                    type="text"
-                    placeholder="Enter display name"
-                    value={displayName}
-                    onChange={(event) => {
-                      setDisplayName(event.target.value);
-                      if (error) setError(null);
-                    }}
-                    maxLength={DISPLAY_NAME_MAX}
-                    autoComplete="nickname"
-                    disabled={loading}
-                    aria-invalid={error ? true : undefined}
-                    aria-describedby={error ? nameErrorId : undefined}
-                    className={cn(
-                      'mt-2 h-13 w-full border-b bg-transparent px-0 font-display text-xl font-semibold text-ink placeholder:text-ink-dim/70 transition-colors focus:outline-none disabled:opacity-50',
-                      error
-                        ? 'border-red-alert text-red-bright'
-                        : 'border-white/24 focus:border-red-alert',
-                    )}
-                  />
+                  <div className="relative mt-2">
+                    <input
+                      ref={nameInputRef}
+                      id={nameInputId}
+                      type="text"
+                      placeholder="Enter display name"
+                      value={displayName}
+                      onFocus={() => setNameFocused(true)}
+                      onBlur={() => setNameFocused(false)}
+                      onChange={(event) => {
+                        setDisplayName(event.target.value);
+                        if (error) setError(null);
+                      }}
+                      maxLength={DISPLAY_NAME_MAX}
+                      autoComplete="nickname"
+                      disabled={loading}
+                      aria-invalid={error ? true : undefined}
+                      aria-describedby={error ? nameErrorId : undefined}
+                      className={cn(
+                        'h-13 w-full border-b bg-transparent px-0 font-display text-xl font-semibold text-[#f4f3ef] placeholder:text-ink-dim/65 transition-colors focus:outline-none disabled:opacity-50',
+                        error ? 'border-[#FF4057] text-red-bright' : 'border-white/22',
+                      )}
+                    />
+                    {/* Subtle reactive underline progress meter (GPU transform only) */}
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] origin-left transition-transform duration-200',
+                        error
+                          ? 'bg-[#FF4057]'
+                          : aliasReady
+                            ? 'bg-[#FF4057] shadow-[0_0_10px_rgba(255,64,87,0.45)]'
+                            : 'bg-[#f4f3ef]/65',
+                      )}
+                      style={{
+                        transform: `scaleX(${
+                          nameFocused ? Math.max(0.14, aliasProgress) : aliasProgress
+                        })`,
+                      }}
+                    />
+                  </div>
 
                   {error && (
                     <div id={nameErrorId} className="mt-3">
@@ -267,15 +358,20 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
                 </div>
 
                 {!isSupabaseConfigured && (
-                  <p className="border-l-2 border-red-alert/70 bg-red-alert/10 px-3.5 py-2.5 text-xs text-red-bright">
+                  <p className="border-l-2 border-[#FF4057]/70 bg-[#FF4057]/10 px-3.5 py-2.5 text-xs text-red-bright">
                     Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>{' '}
                     to <code>frontend/.env.local</code> to create live rooms.
                   </p>
                 )}
 
                 {loading && (
-                  <div className="h-[2px] w-full overflow-hidden bg-white/12" aria-hidden="true">
-                    <div className="noir-scan-bar h-full w-1/3 bg-red-alert" />
+                  <div className="space-y-1.5" aria-hidden="true">
+                    <div className="h-[2px] w-full overflow-hidden bg-white/12">
+                      <div className="noir-scan-bar h-full w-1/3 bg-[#FF4057]" />
+                    </div>
+                    <p className="text-center font-mono text-[10px] tracking-[0.2em] text-[#ff7383] uppercase">
+                      Assigning encrypted case code...
+                    </p>
                   </div>
                 )}
 

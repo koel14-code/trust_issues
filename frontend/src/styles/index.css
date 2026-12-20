@@ -548,6 +548,320 @@
   will-change: transform, opacity;
 }
 
+/* Shared forensic InvestigationBoardBackdrop animations (Create Room & Join Room) */
+@keyframes ib-string-draw {
+  0% {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.ib-string-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ib-string-draw 1.05s var(--ease-out-expo) forwards;
+}
+
+@keyframes ib-marker-ignite {
+  0% {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  18% {
+    opacity: 0.95;
+    transform: scale(1.6);
+  }
+  42% {
+    opacity: 0.35;
+    transform: scale(1.1);
+  }
+  70% {
+    opacity: 0.68;
+    transform: scale(1.42);
+  }
+  100% {
+    opacity: 0.28;
+    transform: scale(1);
+  }
+}
+
+.ib-marker-ignite {
+  animation: ib-marker-ignite 4.8s ease-in-out infinite both;
+  will-change: transform, opacity;
+}
+
+@keyframes ib-marker-lock {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.82;
+    transform: scale(1.52);
+  }
+}
+
+.ib-marker-lock {
+  animation: ib-marker-lock 3.4s ease-in-out infinite both;
+  will-change: transform, opacity;
+}
+
+@keyframes ib-fragment-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.ib-fragment-enter {
+  opacity: 0;
+  animation: ib-fragment-enter 640ms var(--ease-out-expo) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes ib-fragment-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+.ib-fragment-float {
+  animation: ib-fragment-float 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes ib-beam-sweep-v {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -140px, 0);
+  }
+  14% {
+    opacity: 0.72;
+  }
+  82% {
+    opacity: 0.52;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 105svh, 0);
+  }
+}
+
+.ib-beam-sweep-v {
+  animation: ib-beam-sweep-v 11.5s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes ib-beam-sweep-h {
+  0% {
+    opacity: 0;
+    transform: translate3d(-200px, 0, 0);
+  }
+  12% {
+    opacity: 0.7;
+  }
+  84% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(105vw, 0, 0);
+  }
+}
+
+.ib-beam-sweep-h {
+  animation: ib-beam-sweep-h 10s linear infinite;
+  will-change: transform, opacity;
+}
+
+/* Rare, restrained surveillance interference flash (<250ms every ~12s) */
+@keyframes ib-interference {
+  0%,
+  95.8%,
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+  96.4% {
+    opacity: 0.16;
+    transform: translate3d(-6px, 0, 0) scaleX(0.92);
+  }
+  97.2% {
+    opacity: 0.08;
+    transform: translate3d(8px, 68px, 0) scaleX(1.04);
+  }
+  98% {
+    opacity: 0.14;
+    transform: translate3d(-2px, -24px, 0) scaleX(0.86);
+  }
+  98.6% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+}
+
+.ib-interference {
+  animation: ib-interference 12.5s steps(2, end) infinite;
+  will-change: transform, opacity;
+}
+
+/* Scanning sweep gliding cleanly behind the Join Room code input */
+@keyframes ib-input-sweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-110%, 0, 0);
+  }
+  18%,
+  78% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(280%, 0, 0);
+  }
+}
+
+.ib-input-sweep {
+  animation: ib-input-sweep 4.6s var(--ease-in-out-smooth) infinite;
+  will-change: transform, opacity;
+}
+
+/* Subtle pop when a room-code decoding slot receives a character */
+@keyframes ib-slot-pulse {
+  0% {
+    transform: scaleX(0.35);
+    opacity: 0.45;
+  }
+  65% {
+    transform: scaleX(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.ib-slot-pulse {
+  animation: ib-slot-pulse 210ms var(--ease-out-expo) forwards;
+  transform-origin: 50% 50%;
+}
+
+/* Crisp dossier unlock horizontal wipe on successful Join Room */
+@keyframes ib-granted-wipe {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.ib-granted-wipe {
+  animation: ib-granted-wipe 340ms var(--ease-out-expo) forwards;
+  transform-origin: 0% 50%;
+}
+
+/* Continuous slow landing-page atmosphere (hero only; visor mask rules untouched) */
+@keyframes hero-light-drift {
+  0%,
+  100% {
+    transform: translate3d(-2%, -1.5%, 0) scale(1);
+    opacity: 0.76;
+  }
+  38% {
+    transform: translate3d(2.5%, 1.2%, 0) scale(1.045);
+    opacity: 0.96;
+  }
+  72% {
+    transform: translate3d(-0.8%, 2.4%, 0) scale(1.02);
+    opacity: 0.84;
+  }
+}
+
+.hero-light-drift {
+  animation: hero-light-drift 21s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes hero-scanline-sweep {
+  0% {
+    transform: translate3d(0, -140px, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.65;
+  }
+  88% {
+    opacity: 0.48;
+  }
+  100% {
+    transform: translate3d(0, 108svh, 0);
+    opacity: 0;
+  }
+}
+
+.hero-scanline-sweep {
+  animation: hero-scanline-sweep 15s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes hero-tick-breathe {
+  0%,
+  100% {
+    opacity: 0.52;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.hero-tick-breathe {
+  animation: hero-tick-breathe 8.8s ease-in-out infinite;
+  will-change: opacity;
+}
+
+@keyframes hero-rule-breathe {
+  0%,
+  100% {
+    opacity: 0.64;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.hero-rule-breathe {
+  animation: hero-rule-breathe 10.5s ease-in-out infinite;
+  will-change: opacity;
+}
+
+/* Suspends landing-page background loops once completely covered by Create Room modal */
+.atmosphere-paused,
+.atmosphere-paused * {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -576,9 +890,50 @@
   .verdict-stamp,
   .deadline-urgent,
   .spotlight-beam,
-  .guilty-stamp {
+  .guilty-stamp,
+  .ib-string-draw,
+  .ib-marker-ignite,
+  .ib-marker-lock,
+  .ib-fragment-enter,
+  .ib-fragment-float,
+  .ib-beam-sweep-v,
+  .ib-beam-sweep-h,
+  .ib-interference,
+  .ib-input-sweep,
+  .ib-slot-pulse,
+  .ib-granted-wipe,
+  .hero-light-drift,
+  .hero-scanline-sweep,
+  .hero-tick-breathe,
+  .hero-rule-breathe {
     animation: none;
     opacity: 0;
+  }
+
+  .hero-light-drift,
+  .hero-tick-breathe,
+  .hero-rule-breathe {
+    opacity: 0.78;
+    transform: none;
+  }
+
+  .ib-string-draw {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  .ib-fragment-enter,
+  .ib-fragment-float,
+  .ib-slot-pulse,
+  .ib-granted-wipe {
+    opacity: 1;
+    transform: none;
+  }
+
+  .ib-marker-ignite,
+  .ib-marker-lock {
+    opacity: 0.45;
+    transform: none;
   }
 
   .phase-light-bloom {
