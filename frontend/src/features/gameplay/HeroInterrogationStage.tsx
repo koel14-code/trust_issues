@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { AlertTriangle, Crosshair, Timer } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { AlertTriangle, Crosshair } from 'lucide-react';
 import { HERO_SUSPECTS, SAMPLE_INCIDENT } from '../../constants/game';
 import { useDemoCountdown } from '../../hooks/useDemoCountdown';
+import { CountdownRing } from '../../components/ui/CountdownRing';
 import { SuspectAvatar } from '../players/SuspectAvatar';
+import { EASE_OUT_EXPO, cardRevealVariants } from '../../lib/motion';
 import { cn } from '../../lib/cn';
 
 const accentText = {
   lime: 'text-lime-neon',
-  purple: 'text-[#c8a6ff]',
-  red: 'text-[#ff7383]',
+  purple: 'text-purple-soft',
+  red: 'text-red-soft',
 };
 
 const accentBorder = {
@@ -30,12 +32,9 @@ export function HeroInterrogationStage() {
   const selectedSuspect =
     HERO_SUSPECTS.find((suspect) => suspect.id === selectedId) ?? HERO_SUSPECTS[0];
 
-  const isUrgent = secondsLeft <= 15;
-  const formattedSeconds = `00:${String(secondsLeft).padStart(2, '0')}`;
-
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0d0d0d] stage-grid">
-      {/* Subtle focused glow behind center only */}
+    <div className="relative overflow-hidden rounded-2xl border border-white/12 bg-stage stage-grid shadow-2xl">
+      {/* Subtle center spotlight */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
@@ -45,32 +44,39 @@ export function HeroInterrogationStage() {
         aria-hidden="true"
       />
 
-      {/* Top incident alert bar */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-surface/90 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-red-alert" />
-          <span className="truncate text-xs font-semibold tracking-wide text-white">
-            INCIDENT: Spreadsheet vanished
+      {/* Top incident alert bar + live CountdownRing */}
+      <div className="relative z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-surface/95 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-red-alert/40 bg-red-alert/12"
+            aria-hidden="true"
+          >
+            <AlertTriangle className="h-4 w-4 text-red-alert" />
           </span>
+          <div className="min-w-0">
+            <p className="truncate font-display text-xs font-bold tracking-wide text-ink">
+              INCIDENT: Spreadsheet vanished
+            </p>
+            <p className="text-[11px] text-ink-dim">
+              {SAMPLE_INCIDENT.caseNumber} — interactive preview
+            </p>
+          </div>
         </div>
 
-        <div
-          className={cn(
-            'inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 font-display text-sm font-bold tabular-nums',
-            isUrgent
-              ? 'border-red-alert/60 bg-red-alert/15 text-red-alert'
-              : 'border-lime-neon/40 bg-lime-neon/10 text-lime-neon',
-          )}
-          aria-label={`Illustrative countdown preview: ${secondsLeft} seconds`}
-        >
-          <Timer className="h-3.5 w-3.5" />
-          <span>{formattedSeconds}</span>
-        </div>
+        <CountdownRing
+          secondsLeft={secondsLeft}
+          totalSeconds={60}
+          size="sm"
+          tone="lime"
+          urgentThreshold={15}
+          label=""
+          className="shrink-0"
+        />
       </div>
 
-      {/* Desktop spatial interrogation board */}
+      {/* Desktop & tablet spatial interrogation board */}
       <div className="relative hidden h-[330px] w-full sm:block">
-        {/* SVG suspicion vectors linking suspects to the selected suspect */}
+        {/* Animated SVG suspicion vectors linking suspects to the selected suspect */}
         <svg
           className="pointer-events-none absolute inset-0 h-full w-full"
           viewBox="0 0 100 100"
@@ -78,16 +84,18 @@ export function HeroInterrogationStage() {
           aria-hidden="true"
         >
           {HERO_SUSPECTS.filter((s) => s.id !== selectedSuspect.id).map((suspect) => (
-            <line
-              key={suspect.id}
+            <motion.line
+              key={`${selectedSuspect.id}-${suspect.id}`}
               x1={suspect.x}
               y1={suspect.y}
               x2={selectedSuspect.x}
               y2={selectedSuspect.y}
               stroke={accentLine[selectedSuspect.accent]}
-              strokeOpacity="0.4"
               strokeWidth="0.45"
               strokeDasharray="1.6 1.6"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.45 }}
+              transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
             />
           ))}
         </svg>
@@ -112,8 +120,8 @@ export function HeroInterrogationStage() {
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{
                   duration: 0.35,
-                  delay: 0.1 + index * 0.055,
-                  ease: [0.23, 1, 0.32, 1],
+                  delay: 0.08 + index * 0.05,
+                  ease: EASE_OUT_EXPO,
                 }}
                 className="group flex flex-col items-center gap-1.5 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-lime-neon focus-visible:outline-offset-4"
                 aria-pressed={isSelected}
@@ -134,7 +142,7 @@ export function HeroInterrogationStage() {
                   {isSelected && (
                     <span
                       className={cn(
-                        'pointer-events-none absolute -inset-2 rounded-[18px] border border-dashed opacity-70',
+                        'pointer-events-none absolute -inset-2 rounded-[18px] border border-dashed reticle-pulse',
                         suspect.accent === 'lime' && 'border-lime-neon',
                         suspect.accent === 'purple' && 'border-purple-electric',
                         suspect.accent === 'red' && 'border-red-alert',
@@ -146,7 +154,7 @@ export function HeroInterrogationStage() {
                     variant={suspect.silhouetteVariant}
                     accent={suspect.accent}
                     selected={isSelected}
-                    className="h-14 w-14"
+                    className="h-13 w-13 md:h-14 md:w-14"
                   />
                   {isSelected && (
                     <span
@@ -161,7 +169,7 @@ export function HeroInterrogationStage() {
                   )}
                 </div>
 
-                <span className="rounded bg-void/90 px-1.5 py-0.5 font-display text-[11px] font-bold tracking-wider text-white">
+                <span className="rounded bg-void/90 px-1.5 py-0.5 font-display text-[11px] font-bold tracking-wider text-ink">
                   {suspect.codename}
                 </span>
               </motion.button>
@@ -171,7 +179,7 @@ export function HeroInterrogationStage() {
       </div>
 
       {/* Mobile compact suspect selector */}
-      <div className="relative z-10 grid grid-cols-5 gap-2 px-4 py-5 sm:hidden">
+      <div className="relative z-10 grid grid-cols-5 gap-1.5 px-3 py-5 sm:hidden">
         {HERO_SUSPECTS.map((suspect) => {
           const isSelected = suspect.id === selectedSuspect.id;
 
@@ -181,19 +189,32 @@ export function HeroInterrogationStage() {
               type="button"
               onClick={() => setSelectedId(suspect.id)}
               aria-pressed={isSelected}
-              aria-label={`Inspect suspect ${suspect.codename}`}
+              aria-label={`Inspect suspect ${suspect.codename}: ${suspect.accusation}`}
               className={cn(
-                'pressable flex flex-col items-center gap-1.5 rounded-xl p-1 cursor-pointer',
-                isSelected ? 'bg-white/6' : 'opacity-75',
+                'pressable flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl p-1 cursor-pointer',
+                isSelected ? 'bg-white/8' : 'opacity-75',
               )}
             >
-              <SuspectAvatar
-                variant={suspect.silhouetteVariant}
-                accent={suspect.accent}
-                selected={isSelected}
-                className="h-11 w-11"
-              />
-              <span className="font-display text-[10px] font-bold tracking-wide text-white">
+              <span className="relative">
+                {isSelected && (
+                  <span
+                    className={cn(
+                      'pointer-events-none absolute -inset-1 rounded-[15px] border border-dashed reticle-pulse',
+                      suspect.accent === 'lime' && 'border-lime-neon',
+                      suspect.accent === 'purple' && 'border-purple-electric',
+                      suspect.accent === 'red' && 'border-red-alert',
+                    )}
+                    aria-hidden="true"
+                  />
+                )}
+                <SuspectAvatar
+                  variant={suspect.silhouetteVariant}
+                  accent={suspect.accent}
+                  selected={isSelected}
+                  className="h-11 w-11"
+                />
+              </span>
+              <span className="font-display text-[10px] font-bold tracking-wide text-ink">
                 {suspect.codename}
               </span>
             </button>
@@ -201,33 +222,45 @@ export function HeroInterrogationStage() {
         })}
       </div>
 
-      {/* Selected suspect alibi readout */}
-      <div className="relative z-10 border-t border-white/10 bg-surface/95 px-4 py-3.5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="font-display text-xs font-bold tracking-wider text-white">
-              {selectedSuspect.codename}
-            </span>
-            <span
-              className={cn(
-                'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                accentBorder[selectedSuspect.accent],
-                accentText[selectedSuspect.accent],
-              )}
-            >
-              {selectedSuspect.accusation}
-            </span>
-          </div>
-          <span className="text-[11px] font-medium tabular-nums text-ink-muted">
-            Suspicion {selectedSuspect.suspicionScore}%
-          </span>
-        </div>
+      {/* Selected suspect alibi readout with smooth cross-fade */}
+      <div className="relative z-10 min-h-[112px] border-t border-white/10 bg-surface/95 px-4 py-3.5">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={selectedSuspect.id}
+            variants={cardRevealVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-display text-xs font-bold tracking-wider text-ink">
+                  {selectedSuspect.codename}
+                </span>
+                <span
+                  className={cn(
+                    'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
+                    accentBorder[selectedSuspect.accent],
+                    accentText[selectedSuspect.accent],
+                  )}
+                >
+                  {selectedSuspect.accusation}
+                </span>
+              </div>
+              <span className="text-[11px] font-medium tabular-nums text-ink-muted">
+                Suspicion {selectedSuspect.suspicionScore}%
+              </span>
+            </div>
 
-        <p className="mt-2 text-sm text-white/90">{selectedSuspect.alibi}</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink/90">
+              {selectedSuspect.alibi}
+            </p>
+          </motion.div>
+        </AnimatePresence>
 
         <div className="mt-2.5 flex items-center justify-between text-[11px] text-ink-dim">
-          <span>Click any suspect to pin their alibi</span>
-          <span>{SAMPLE_INCIDENT.caseNumber} preview</span>
+          <span>Tap any suspect to pin their alibi</span>
+          <span>Preview only</span>
         </div>
       </div>
     </div>

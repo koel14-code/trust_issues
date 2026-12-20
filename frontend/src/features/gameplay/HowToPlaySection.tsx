@@ -1,4 +1,14 @@
+import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { HOW_TO_PLAY_STEPS, TIMELINE_PHASES } from '../../constants/game';
+import type { GamePhaseId } from '../../types/game';
+import {
+  VIEWPORT_ONCE,
+  cardRevealVariants,
+  fadeUpVariants,
+  staggerContainer,
+  staggerItem,
+} from '../../lib/motion';
 import { cn } from '../../lib/cn';
 
 const dotColor = {
@@ -7,35 +17,60 @@ const dotColor = {
   red: 'bg-red-alert',
 };
 
+const activeBorder = {
+  lime: 'border-lime-neon',
+  purple: 'border-purple-electric',
+  red: 'border-red-alert',
+};
+
 const rangeColor = {
   lime: 'text-lime-neon',
-  purple: 'text-[#c8a6ff]',
-  red: 'text-[#ff7383]',
+  purple: 'text-purple-soft',
+  red: 'text-red-soft',
 };
 
 export function HowToPlaySection() {
+  const [activePhaseId, setActivePhaseId] = useState<GamePhaseId>('alibi-submission');
+  const activePhase =
+    TIMELINE_PHASES.find((phase) => phase.id === activePhaseId) ?? TIMELINE_PHASES[0];
+
   return (
     <section
       id="how-to-play"
       className="scroll-mt-20 border-t border-white/8 bg-void py-20 sm:py-24"
     >
       <div className="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
-          <p className="text-sm font-medium text-lime-neon">How it works</p>
-          <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+        <motion.div
+          variants={fadeUpVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="max-w-2xl"
+        >
+          <p className="font-display text-xs font-bold tracking-[0.16em] text-lime-neon uppercase">
+            How it plays
+          </p>
+          <h2 className="mt-2.5 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
             One minute from invite link to instant betrayal.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-ink-muted">
-            TRUST ISSUES is engineered for quick multiplayer rounds — no rulebook study, no
-            half-hour commitment, just fast bluffs and immediate rematches.
+            Built for quick multiplayer rounds — no rulebook study, no half-hour
+            commitment, just fast bluffs and immediate rematches.
           </p>
-        </div>
+        </motion.div>
 
         {/* Open editorial 3-step sequence separated by hairlines */}
-        <div className="mt-12 grid grid-cols-1 divide-y divide-white/10 border-y border-white/10 md:grid-cols-3 md:divide-x md:divide-y-0">
+        <motion.div
+          variants={staggerContainer}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="mt-12 grid grid-cols-1 divide-y divide-white/10 border-y border-white/10 md:grid-cols-3 md:divide-x md:divide-y-0"
+        >
           {HOW_TO_PLAY_STEPS.map((step, index) => (
-            <div
+            <motion.div
               key={step.number}
+              variants={staggerItem}
               className={cn(
                 'py-8 md:py-10',
                 index === 0 && 'md:pr-8',
@@ -50,60 +85,110 @@ export function HowToPlaySection() {
                 <span className="text-xs font-medium text-ink-dim" aria-hidden="true">
                   —
                 </span>
-                <h3 className="font-display text-lg font-bold tracking-tight text-white">
+                <h3 className="font-display text-lg font-bold tracking-tight text-ink">
                   {step.title}
                 </h3>
               </div>
 
-              <p className="mt-4 text-base font-medium leading-snug text-white">
+              <p className="mt-4 text-base font-medium leading-snug text-ink">
                 {step.description}
               </p>
               <p className="mt-2 text-sm leading-relaxed text-ink-muted">{step.detail}</p>
-            </div>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
 
-        {/* 60-second round timeline strip */}
-        <div className="mt-12">
+        {/* Connected horizontal 60-second phase rail */}
+        <motion.div
+          variants={fadeUpVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="mt-12"
+        >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-display text-base font-semibold text-white">
-              Target 60-second round flow
+            <h3 className="font-display text-base font-semibold text-ink">
+              Intended 60-second round flow
             </h3>
             <span className="text-xs text-ink-dim">
-              Planned phase pacing — not yet enforced by live timer
+              Select a phase to preview — planned timing, not yet live
             </span>
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {TIMELINE_PHASES.map((phase) => (
-              <div
-                key={phase.id}
-                className="rounded-xl border border-white/9 bg-surface p-3.5"
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cn('h-2 w-2 rounded-full', dotColor[phase.accent])}
-                    aria-hidden="true"
-                  />
+          <div
+            className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+            role="group"
+            aria-label="60-second round phases"
+          >
+            {TIMELINE_PHASES.map((phase) => {
+              const isActive = phase.id === activePhaseId;
+
+              return (
+                <button
+                  key={phase.id}
+                  type="button"
+                  onClick={() => setActivePhaseId(phase.id)}
+                  aria-pressed={isActive}
+                  className={cn(
+                    'pressable flex flex-col items-start border-t-2 px-3 py-3 text-left transition-colors cursor-pointer rounded-b-lg',
+                    isActive
+                      ? cn(activeBorder[phase.accent], 'bg-surface')
+                      : 'border-white/15 bg-transparent hover:border-white/35 hover:bg-white/4',
+                  )}
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={cn(
+                        'h-2 w-2 rounded-full',
+                        isActive ? dotColor[phase.accent] : 'bg-white/25',
+                      )}
+                      aria-hidden="true"
+                    />
+                    <span
+                      className={cn(
+                        'font-display text-xs font-bold tabular-nums',
+                        isActive ? rangeColor[phase.accent] : 'text-ink-dim',
+                      )}
+                    >
+                      {phase.range}
+                    </span>
+                  </div>
                   <span
                     className={cn(
-                      'font-display text-xs font-bold tabular-nums',
-                      rangeColor[phase.accent],
+                      'mt-1.5 font-display text-sm font-semibold',
+                      isActive ? 'text-ink' : 'text-ink-muted',
                     )}
                   >
-                    {phase.range}
+                    {phase.label}
                   </span>
-                </div>
-                <p className="mt-2 font-display text-sm font-semibold text-white">
-                  {phase.label}
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-                  {phase.description}
-                </p>
-              </div>
-            ))}
+                </button>
+              );
+            })}
           </div>
-        </div>
+
+          <div className="mt-3 min-h-[64px] border-l-2 border-white/15 pl-4 py-1">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activePhase.id}
+                variants={cardRevealVariants}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3"
+              >
+                <span
+                  className={cn(
+                    'font-display text-sm font-bold tabular-nums',
+                    rangeColor[activePhase.accent],
+                  )}
+                >
+                  {activePhase.range} — {activePhase.label}
+                </span>
+                <span className="text-sm text-ink-muted">{activePhase.description}</span>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </motion.div>
       </div>
     </section>
   );

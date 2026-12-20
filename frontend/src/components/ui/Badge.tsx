@@ -11,8 +11,8 @@ interface BadgeProps {
 const toneClasses: Record<BadgeTone, string> = {
   neutral: 'bg-white/6 text-ink-muted border-white/12',
   lime: 'bg-lime-neon/10 text-lime-neon border-lime-neon/35',
-  purple: 'bg-purple-electric/12 text-[#c8a6ff] border-purple-electric/35',
-  red: 'bg-red-alert/12 text-[#ff7383] border-red-alert/35',
+  purple: 'bg-purple-electric/12 text-purple-soft border-purple-electric/35',
+  red: 'bg-red-alert/12 text-red-soft border-red-alert/35',
 };
 
 export function Badge({ children, tone = 'neutral', className }: BadgeProps) {

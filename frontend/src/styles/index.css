@@ -1,16 +1,29 @@
 @import "tailwindcss";
 
 @theme {
+  /* Core palette */
   --color-void: #080808;
+  --color-void-soft: #0b0b0b;
+  --color-stage: #0d0d0d;
   --color-surface: #151515;
   --color-surface-elevated: #1c1c1e;
-  --color-lime-neon: #c8ff00;
-  --color-purple-electric: #9b5cff;
-  --color-red-alert: #ff4057;
-  --color-ink: #ffffff;
-  --color-ink-muted: #9e9ea7;
-  --color-ink-dim: #6f6f78;
 
+  /* Brand accents & WCAG AA+ text tints */
+  --color-lime-neon: #c8ff00;
+  --color-lime-hover: #d8ff4d;
+  --color-purple-electric: #9b5cff;
+  --color-purple-soft: #c8a6ff;
+  --color-purple-bright: #e1d2ff;
+  --color-red-alert: #ff4057;
+  --color-red-soft: #ff7a8a;
+  --color-red-bright: #ff94a1;
+
+  /* Neutral ink scale (verified WCAG AA on #080808 and #151515) */
+  --color-ink: #ffffff;
+  --color-ink-muted: #a8a8b2;
+  --color-ink-dim: #8a8a96;
+
+  /* Typography */
   --font-display: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
@@ -18,18 +31,30 @@
 :root {
   color-scheme: dark;
   --bg-void: #080808;
+  --bg-void-soft: #0b0b0b;
+  --bg-stage: #0d0d0d;
   --bg-surface: #151515;
+  --bg-surface-elevated: #1c1c1e;
+
   --accent-lime: #c8ff00;
   --accent-purple: #9b5cff;
   --accent-red: #ff4057;
+
+  --ink-primary: #ffffff;
+  --ink-muted: #a8a8b2;
+  --ink-dim: #8a8a96;
+
   --border-hairline: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.2);
+
   --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-smooth: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @layer base {
   html {
     background-color: var(--bg-void);
-    color: #ffffff;
+    color: var(--ink-primary);
     font-family: var(--font-sans);
     scroll-behavior: smooth;
     overflow-x: clip;
@@ -37,7 +62,7 @@
 
   body {
     background-color: var(--bg-void);
-    color: #ffffff;
+    color: var(--ink-primary);
     min-height: 100svh;
     overflow-x: clip;
   }
@@ -50,17 +75,17 @@
   }
 
   ::selection {
-    background-color: #c8ff00;
-    color: #080808;
+    background-color: var(--accent-lime);
+    color: var(--bg-void);
   }
 
   :focus-visible {
-    outline: 2px solid #c8ff00;
+    outline: 2px solid var(--accent-lime);
     outline-offset: 3px;
   }
 }
 
-/* Subtle architectural grid texture for the game stage canvas */
+/* Subtle architectural grid texture for game stage canvases */
 .stage-grid {
   background-image:
     linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
@@ -68,7 +93,7 @@
   background-size: 48px 48px;
 }
 
-/* Crisp tabular numerals for countdowns */
+/* Crisp tabular numerals for countdowns & scores */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -86,6 +111,60 @@
   transform: scale(0.97);
 }
 
+/* Subtle GPU-composited ambient drift for background grids */
+@keyframes grid-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(24px, 16px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ambient-grid-drift {
+  animation: grid-drift 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes subtle-pulse-ring {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.045);
+  }
+}
+
+.reticle-pulse {
+  animation: subtle-pulse-ring 2.4s ease-in-out infinite;
+}
+
+@keyframes lobby-scan {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translateY(320%);
+    opacity: 0;
+  }
+}
+
+.scanline-sweep {
+  animation: lobby-scan 7.5s linear infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -93,5 +172,11 @@
 
   .pressable:active:not(:disabled) {
     transform: none;
+  }
+
+  .ambient-grid-drift,
+  .reticle-pulse,
+  .scanline-sweep {
+    animation: none;
   }
 }

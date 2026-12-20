@@ -1,9 +1,22 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, Lock } from 'lucide-react';
+import { Loader2, Minus, Plus, User } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
-import { PREVIEW_ROOM_CODE, ROUTES } from '../../constants/routes';
+import { Input } from '../../components/ui/Input';
+import { useToast } from '../../components/ui/Toast';
+import {
+  DEFAULT_MAX_PLAYERS,
+  DISPLAY_NAME_MAX_LENGTH,
+  MAX_MAX_PLAYERS,
+  MIN_MAX_PLAYERS,
+  validateDisplayName,
+} from '../../lib/roomCode';
+import { createMockRoom } from '../../services/mockRoomService';
+import { createLiveRoom } from '../../services/gameApiService';
+import { isSupabaseConfigured } from '../../services/supabaseClient';
+import { ROUTES } from '../../constants/routes';
 
 interface CreateRoomPreviewModalProps {
   open: boolean;
@@ -11,46 +24,200 @@ interface CreateRoomPreviewModalProps {
 }
 
 export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModalProps) {
-  const navigate = useNavigate();
+  const [displayName, setDisplayName] = useState('');
+  const [maxPlayers, setMaxPlayers] = useState(DEFAULT_MAX_PLAYERS);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleOpenPreview = () => {
-    onClose();
-    navigate(ROUTES.room(PREVIEW_ROOM_CODE));
+  const navigate = useNavigate();
+  const { pushToast } = useToast();
+
+  // Clear transient errors whenever the modal closes.
+  useEffect(() => {
+    if (!open) {
+      setNameError(null);
+      setFormError(null);
+      setSubmitting(false);
+    }
+  }, [open]);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+
+    const nameCheck = validateDisplayName(displayName);
+    if (!nameCheck.ok) {
+      setNameError(nameCheck.message);
+      return;
+    }
+
+    setNameError(null);
+    setFormError(null);
+    setSubmitting(true);
+
+    if (isSupabaseConfigured) {
+      const result = await createLiveRoom({ displayName: nameCheck.value, maxPlayers });
+      setSubmitting(false);
+
+      if (!result.ok) {
+        if (result.code === 'INVALID_NAME') setNameError(result.message);
+        else setFormError(result.message);
+        return;
+      }
+
+      pushToast({
+        title: `Room ${result.data.room.code} created`,
+        description: 'Live Supabase room ready. Share the invite link with friends.',
+        tone: 'lime',
+      });
+      setDisplayName('');
+      setMaxPlayers(DEFAULT_MAX_PLAYERS);
+      onClose();
+      navigate(ROUTES.room(result.data.room.code));
+      return;
+    }
+
+    // Brief visual feedback for local mock mode (fallback when Supabase is unconfigured).
+    window.setTimeout(() => {
+      const result = createMockRoom({ displayName: nameCheck.value, maxPlayers });
+      setSubmitting(false);
+
+      if (!result.ok) {
+        if (result.code === 'INVALID_NAME') {
+          setNameError(result.message);
+        } else {
+          setFormError(result.message);
+        }
+        return;
+      }
+
+      pushToast({
+        title: `Room ${result.data.room.code} created`,
+        description: 'Local demo mode — stored in sessionStorage for this tab only.',
+        tone: 'lime',
+      });
+
+      setDisplayName('');
+      setMaxPlayers(DEFAULT_MAX_PLAYERS);
+      onClose();
+      navigate(ROUTES.room(result.data.room.code));
+    }, 300);
   };
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Room creation is coming next"
-      description="Live multiplayer rooms and backend sync aren't wired up yet in this frontend foundation phase."
+      title="Create a room"
+      description="Spin up a temporary WHO DID IT? lobby in this browser tab."
     >
-      <div className="space-y-4">
-        <div className="rounded-xl border border-white/10 bg-void p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-ink-muted">Planned feature</span>
-            <Badge tone="purple">Preview Only</Badge>
-          </div>
-          <p className="mt-2.5 text-sm leading-relaxed text-white/85">
-            No real room will be created or saved right now. You can inspect the{' '}
-            <span className="font-display font-semibold text-lime-neon">
-              /room/{PREVIEW_ROOM_CODE}
-            </span>{' '}
-            lobby placeholder screen to preview the upcoming route structure.
-          </p>
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-purple-electric/30 bg-purple-electric/8 px-3.5 py-2.5">
+          <span className="text-xs leading-snug text-purple-bright">
+            {isSupabaseConfigured
+              ? 'Connected to Supabase — room syncs live across devices.'
+              : 'Local mock room — Supabase env vars not configured yet.'}
+          </span>
+          <Badge tone={isSupabaseConfigured ? 'lime' : 'purple'} className="shrink-0">
+            {isSupabaseConfigured ? 'Live' : 'Demo'}
+          </Badge>
         </div>
 
-        <div className="flex flex-col gap-2.5 sm:flex-row">
-          <Button variant="primary" className="flex-1" onClick={handleOpenPreview}>
-            <Eye className="h-4 w-4" />
-            Preview Lobby
+        <Input
+          label="Display name"
+          placeholder="e.g. Maya"
+          value={displayName}
+          onChange={(event) => {
+            setDisplayName(event.target.value);
+            if (nameError) setNameError(null);
+          }}
+          maxLength={DISPLAY_NAME_MAX_LENGTH}
+          showCount
+          error={nameError}
+          leadingIcon={<User className="h-4 w-4" />}
+          autoComplete="nickname"
+          disabled={submitting}
+        />
+
+        <div>
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <span className="text-sm font-medium text-ink">Max players</span>
+            <span className="text-xs text-ink-dim">
+              {MIN_MAX_PLAYERS} to {MAX_MAX_PLAYERS} players
+            </span>
+          </div>
+
+          <div
+            className="flex items-center justify-between rounded-xl border border-white/15 bg-void p-1.5"
+            role="group"
+            aria-label="Maximum player count"
+          >
+            <button
+              type="button"
+              onClick={() => setMaxPlayers((count) => Math.max(MIN_MAX_PLAYERS, count - 1))}
+              disabled={submitting || maxPlayers <= MIN_MAX_PLAYERS}
+              aria-label="Decrease max players"
+              className="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-surface text-ink hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+            >
+              <Minus className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <div className="text-center">
+              <span
+                className="font-display text-2xl font-bold tabular-nums text-lime-neon"
+                aria-live="polite"
+              >
+                {maxPlayers}
+              </span>
+              <span className="ml-2 text-xs text-ink-muted">players</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setMaxPlayers((count) => Math.min(MAX_MAX_PLAYERS, count + 1))}
+              disabled={submitting || maxPlayers >= MAX_MAX_PLAYERS}
+              aria-label="Increase max players"
+              className="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-surface text-ink hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {formError && (
+          <p className="text-xs font-medium text-red-soft" role="alert">
+            {formError}
+          </p>
+        )}
+
+        <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
+          <Button
+            type="submit"
+            size="lg"
+            disabled={submitting}
+            className="flex-1 font-display tracking-wide"
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                CREATING...
+              </>
+            ) : (
+              'CREATE ROOM'
+            )}
           </Button>
-          <Button variant="secondary" className="flex-1" disabled>
-            <Lock className="h-4 w-4" />
-            Create Live Room
+          <Button
+            type="button"
+            variant="ghost"
+            size="lg"
+            onClick={onClose}
+            disabled={submitting}
+          >
+            Cancel
           </Button>
         </div>
-      </div>
+      </form>
     </Modal>
   );
 }

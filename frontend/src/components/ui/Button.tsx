@@ -11,7 +11,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-lime-neon text-void hover:bg-[#d8ff4d] border border-lime-neon font-semibold',
+    'bg-lime-neon text-void hover:bg-lime-hover border border-lime-neon font-semibold',
   secondary:
     'bg-surface text-white border border-white/15 hover:border-white/35 hover:bg-surface-elevated font-medium',
   ghost:
