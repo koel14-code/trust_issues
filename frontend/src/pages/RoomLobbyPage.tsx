@@ -2,20 +2,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import {
-  ArrowLeft,
   Check,
   Copy,
   Link2,
+  LogOut,
   Play,
-  Radio,
-  Shield,
   Users,
 } from 'lucide-react';
-import { PageShell } from '../components/layout/PageShell';
 import { Button, buttonClassName } from '../components/ui/Button';
-import { Badge } from '../components/ui/Badge';
 import { useToast } from '../components/ui/Toast';
-import { PreviewBanner } from '../components/common/PreviewBanner';
+import { BrandMark } from '../components/common/BrandMark';
+import { NoirAtmosphere } from '../components/common/NoirAtmosphere';
+import { ErrorBanner } from '../components/common/ErrorBanner';
+import { CreateRoomPreviewModal } from '../features/lobby/CreateRoomPreviewModal';
 import { LobbyPlayerCard } from '../features/lobby/LobbyPlayerCard';
 import { LobbyControlsPanel } from '../features/lobby/LobbyControlsPanel';
 import { LobbyConfirmModal } from '../features/lobby/LobbyConfirmModal';
@@ -49,12 +48,12 @@ import {
   type RealtimeConnectionStatus,
 } from '../services/realtimeRoomService';
 import { isSupabaseConfigured } from '../services/supabaseClient';
-import { BRAND } from '../constants/brand';
 import { ROUTES } from '../constants/routes';
 import { normalizeRoomCode } from '../lib/roomCode';
+import { cn } from '../lib/cn';
 import type { MockRoom, MockRoomPlayer } from '../types/room';
 
-const avatarAccents: Array<'lime' | 'purple' | 'red'> = ['lime', 'purple', 'red'];
+const avatarAccents: Array<'lime' | 'purple' | 'red'> = ['red', 'purple', 'lime'];
 
 export function RoomLobbyPage() {
   const { roomCode: rawCode = '' } = useParams();
@@ -67,6 +66,7 @@ export function RoomLobbyPage() {
   const [currentPlayerId, setCurrentPlayerId] = useState<string | null>(null);
   const [expiredMessage, setExpiredMessage] = useState<string | null>(null);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
   const [playerToRemove, setPlayerToRemove] = useState<MockRoomPlayer | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<RealtimeConnectionStatus>('offline');
   const [onlinePlayerIds, setOnlinePlayerIds] = useState<string[]>([]);
@@ -295,7 +295,7 @@ export function RoomLobbyPage() {
         pushToast({ title: res.message, tone: 'red' });
         return;
       }
-      pushToast({ title: 'Round starting...', tone: 'lime' });
+      pushToast({ title: 'Investigation starting...', tone: 'lime' });
       navigate(ROUTES.game(room.code));
       return;
     }
@@ -305,7 +305,7 @@ export function RoomLobbyPage() {
       return;
     }
     pushToast({
-      title: 'Round starting...',
+      title: 'Investigation starting...',
       description: 'Entering local mock game arena.',
       tone: 'lime',
     });
@@ -332,7 +332,7 @@ export function RoomLobbyPage() {
     }
     setRoom(result.data.room);
     pushToast({
-      title: `${result.data.player.displayName} joined (demo)`,
+      title: `${result.data.player.displayName} entered the room`,
       tone: 'purple',
     });
   };
@@ -352,277 +352,315 @@ export function RoomLobbyPage() {
   };
 
   const openSlots = room ? Math.max(0, room.maxPlayers - room.players.length) : 0;
+  const fillPct = room && room.maxPlayers > 0
+    ? Math.round((room.players.length / room.maxPlayers) * 100)
+    : 0;
   const isViewerHost = Boolean(room && currentPlayerId && currentPlayerId === room.hostId);
 
+  const statusLabel = expiredMessage
+    ? 'Room Expired'
+    : !room
+      ? 'No Active Session'
+      : isLiveMode
+        ? connectionStatus === 'connected'
+          ? 'Live Connected'
+          : `Realtime ${connectionStatus}`
+        : 'Local Mock Room';
+
+  const statusDotClass = expiredMessage
+    ? 'bg-red-alert'
+    : !room
+      ? 'bg-white/30'
+      : isLiveMode && connectionStatus === 'connected'
+        ? 'bg-lime-neon shadow-[0_0_8px_rgba(200,255,0,0.65)]'
+        : isLiveMode
+          ? 'bg-red-alert reticle-pulse'
+          : 'bg-purple-electric';
+
   return (
-    <PageShell>
-      {({ openCreateRoomModal }) => (
-        <section className="relative overflow-hidden bg-void py-10 sm:py-14">
-          {/* Subtle investigation-room grid & horizontal sweep */}
-          <div
-            className="pointer-events-none absolute inset-0 stage-grid opacity-45"
-            aria-hidden="true"
-          />
-          <div
-            className="pointer-events-none absolute inset-x-0 top-0 h-28 scanline-sweep"
-            style={{
-              background:
-                'linear-gradient(to bottom, transparent, rgba(200, 255, 0, 0.06), transparent)',
-            }}
-            aria-hidden="true"
-          />
+    <div className="relative flex min-h-[100svh] flex-col overflow-hidden bg-void text-ink">
+      <NoirAtmosphere intensity="stage" showGrid showScanline />
 
-          <div className="relative z-10 mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-              <Link
-                to={ROUTES.HOME}
-                className="inline-flex w-fit items-center gap-1.5 text-sm text-ink-muted transition-colors hover:text-ink"
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                Back to home
-              </Link>
+      {/* Minimal Interrogation Room Header */}
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-void/88 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-4">
+            <Link
+              to={ROUTES.HOME}
+              className="shrink-0 rounded-[3px] py-1 focus-visible:outline-2 focus-visible:outline-lime-neon"
+              aria-label="TRUST ISSUES Home"
+            >
+              <BrandMark />
+            </Link>
 
-              <span className="inline-flex items-center gap-1.5 text-xs text-ink-dim">
-                <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-                {isLiveMode
-                  ? `Realtime: ${connectionStatus}`
-                  : room
-                    ? 'Local mock room (sessionStorage)'
-                    : 'Realtime offline'}
-              </span>
-            </div>
+            <span className="hidden h-5 w-px bg-white/12 sm:block" aria-hidden="true" />
 
-            {/* Room Identity Header */}
-            <div className="rounded-2xl border border-white/12 bg-surface/95 p-5 sm:p-7">
-              <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone={room ? 'lime' : expiredMessage ? 'red' : 'purple'}>
-                      <Shield className="h-3 w-3" aria-hidden="true" />
-                      {room
-                        ? 'Investigation Lobby'
-                        : expiredMessage
-                          ? 'Room Expired'
-                          : 'Lobby Placeholder'}
-                    </Badge>
-                    <Badge tone="neutral">{BRAND.modeName}</Badge>
-                  </div>
-
-                  <p className="mt-4 text-xs font-medium text-ink-muted">Room code</p>
-                  <h1 className="mt-0.5 font-display text-3xl font-bold tracking-[0.16em] text-lime-neon sm:text-5xl">
-                    {roomCode}
-                  </h1>
-                </div>
-
-                <div className="flex flex-wrap gap-2.5">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => handleCopy(roomCode, 'code')}
-                  >
-                    {copiedType === 'code' ? (
-                      <Check className="h-4 w-4 text-lime-neon" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    {copiedType === 'code' ? 'Code Copied' : 'Copy Code'}
-                  </Button>
-
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => handleCopy(inviteUrl, 'link')}
-                  >
-                    {copiedType === 'link' ? (
-                      <Check className="h-4 w-4 text-lime-neon" aria-hidden="true" />
-                    ) : (
-                      <Link2 className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    {copiedType === 'link' ? 'Link Copied' : 'Copy Invite Link'}
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            {/* Body States */}
-            {expiredMessage ? (
-              <div className="mt-6 rounded-2xl border border-red-alert/40 bg-red-alert/10 p-6 sm:p-8">
-                <h2 className="font-display text-xl font-bold text-ink">
-                  This room has expired
-                </h2>
-                <p className="mt-2 text-sm text-red-soft" role="alert">
-                  {expiredMessage}
-                </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <Button onClick={openCreateRoomModal}>Create New Room</Button>
-                  <Link
-                    to={ROUTES.JOIN}
-                    className={buttonClassName({ variant: 'secondary', size: 'md' })}
-                  >
-                    Join Another Room
-                  </Link>
-                </div>
-              </div>
-            ) : room ? (
-              <>
-                <PreviewBanner className="mt-6">
-                  {isLiveMode
-                    ? 'Live Supabase lobby active. Disconnected players appear dimmed via Presence.'
-                    : (
-                      <>
-                        <strong>Local mock room only.</strong> Players and ready statuses live in{' '}
-                        <code>sessionStorage</code> inside this browser tab — no real multiplayer
-                        sync is active yet.
-                      </>
-                    )}
-                </PreviewBanner>
-
-                {syncError && (
-                  <div
-                    role="alert"
-                    className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-alert/40 bg-red-alert/10 px-4 py-3 text-sm text-red-soft"
-                  >
-                    <span>{syncError}</span>
-                    <Button variant="secondary" size="sm" onClick={() => void syncFromSource()}>
-                      Retry Sync
-                    </Button>
-                  </div>
-                )}
-
-                <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-                  {/* Player Dossier Grid */}
-                  <div className="lg:col-span-8">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="inline-flex items-center gap-2 font-display text-base font-bold text-ink">
-                        <Users className="h-4 w-4 text-lime-neon" aria-hidden="true" />
-                        Suspect Roster
-                      </h2>
-                      <span className="font-display text-xs font-bold tabular-nums text-ink-muted">
-                        {room.players.length} / {room.maxPlayers} slots filled
-                      </span>
-                    </div>
-
-                    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <AnimatePresence initial={false}>
-                        {room.players.map((player, index) => (
-                          <LobbyPlayerCard
-                            key={player.id}
-                            player={player}
-                            accent={avatarAccents[index % avatarAccents.length]}
-                            isCurrentPlayer={player.id === currentPlayerId}
-                            isOnline={
-                              isLiveMode && connectionStatus === 'connected' && onlinePlayerIds.length > 0
-                                ? onlinePlayerIds.includes(player.id)
-                                : undefined
-                            }
-                            canRemove={isViewerHost && !player.isHost}
-                            onToggleReady={() =>
-                              handleToggleReady(player.id, !player.isReady)
-                            }
-                            onRequestRemove={() => setPlayerToRemove(player)}
-                          />
-                        ))}
-                      </AnimatePresence>
-
-                      {/* Empty visual slots */}
-                      {Array.from({ length: openSlots }).map((_, slotIdx) => (
-                        <li
-                          key={`empty-${slotIdx}`}
-                          className="flex min-h-[126px] flex-col items-center justify-center rounded-xl border border-dashed border-white/12 bg-stage/60 px-4 py-5 text-center"
-                        >
-                          <span className="font-display text-xs font-semibold tracking-wider text-ink-dim uppercase">
-                            Slot {String(room.players.length + slotIdx + 1).padStart(2, '0')}
-                          </span>
-                          <span className="mt-1 text-xs text-ink-dim">
-                            Open for suspect
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  {/* Command Sidebar */}
-                  <div className="lg:col-span-4">
-                    <LobbyControlsPanel
-                      room={room}
-                      currentPlayerId={currentPlayerId}
-                      onStartGame={handleStartGame}
-                      onChangeCapacity={handleChangeCapacity}
-                      onRequestLeave={() => setLeaveConfirmOpen(true)}
-                      onAddDemoPlayer={handleAddDemoPlayer}
-                      onSwitchViewer={handleSwitchViewer}
-                      showDemoTools={!isLiveMode}
-                    />
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="mt-6 rounded-2xl border border-white/10 bg-surface p-6 sm:p-8">
-                <PreviewBanner>
-                  No local mock room exists for <strong>{roomCode}</strong> in this tab.
-                  Create a room or join an existing mock room to open the interactive lobby.
-                </PreviewBanner>
-
-                <div className="mt-6 rounded-xl border border-dashed border-white/15 bg-void p-8 text-center">
-                  <p className="font-display text-base font-semibold text-ink">
-                    Investigation room waiting for suspects
-                  </p>
-                  <p className="mt-1.5 text-sm text-ink-muted">
-                    Start a mock session to test ready toggles, host controls, and capacity
-                    management.
-                  </p>
-                </div>
-
-                <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <Button variant="primary" size="md" onClick={openCreateRoomModal}>
-                    Create Mock Room
-                  </Button>
-
-                  <div className="flex flex-wrap gap-2">
-                    <Link
-                      to={ROUTES.game(roomCode)}
-                      className={buttonClassName({ variant: 'secondary', size: 'md' })}
-                    >
-                      <Play className="h-4 w-4" aria-hidden="true" />
-                      Preview Game Route
-                    </Link>
-                    <Link
-                      to={ROUTES.JOIN}
-                      className={buttonClassName({ variant: 'ghost', size: 'md' })}
-                    >
-                      Join Room
-                    </Link>
-                  </div>
-                </div>
-              </div>
-            )}
+            <span className="hidden min-w-0 items-center gap-2 truncate font-display text-[11px] font-semibold tracking-[0.12em] text-ink-muted uppercase sm:inline-flex">
+              <span className={cn('h-2 w-2 shrink-0 rounded-full', statusDotClass)} aria-hidden="true" />
+              {statusLabel}
+            </span>
           </div>
 
-          {/* Remove Player confirmation */}
-          <LobbyConfirmModal
-            open={playerToRemove !== null}
-            title={`Remove ${playerToRemove?.displayName ?? 'player'}?`}
-            description="They will be removed from this room immediately and will need to rejoin with the room code."
-            confirmLabel="REMOVE PLAYER"
-            onConfirm={handleConfirmRemove}
-            onCancel={() => setPlayerToRemove(null)}
-          />
+          {room ? (
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => setLeaveConfirmOpen(true)}
+              className="min-h-[40px] shrink-0 font-display text-xs tracking-[0.1em] uppercase"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              Leave
+            </Button>
+          ) : (
+            <Link
+              to={ROUTES.HOME}
+              className={buttonClassName({
+                variant: 'secondary',
+                size: 'sm',
+                className: 'min-h-[40px] shrink-0 font-display text-xs tracking-[0.1em] uppercase',
+              })}
+            >
+              Exit
+            </Link>
+          )}
+        </div>
+      </header>
 
-          {/* Leave Room confirmation */}
-          <LobbyConfirmModal
-            open={leaveConfirmOpen}
-            title="Leave this room?"
-            description={
-              isViewerHost && room && room.players.length > 1
-                ? 'Host privileges will transfer to the next player in the room, and your local session will be cleared.'
-                : 'Your local session for this room will be cleared and you will return to the landing page.'
-            }
-            confirmLabel="LEAVE ROOM"
-            onConfirm={handleConfirmLeave}
-            onCancel={() => setLeaveConfirmOpen(false)}
+      <main
+        id="main-content"
+        className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8"
+      >
+        {/* Mobile compact status line */}
+        <div className="mb-4 flex items-center gap-2 font-display text-[11px] font-semibold tracking-[0.12em] text-ink-muted uppercase sm:hidden">
+          <span className={cn('h-2 w-2 shrink-0 rounded-full', statusDotClass)} aria-hidden="true" />
+          <span>{statusLabel}</span>
+        </div>
+
+        {/* Dramatic Interrogation Room Code Centerpiece */}
+        <section className="relative overflow-hidden rounded-[4px] border border-white/14 border-t-2 border-t-red-alert bg-surface/92 px-5 py-6 sm:px-8 sm:py-8">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 right-0 h-4 w-4 border-b-2 border-r-2 border-red-alert/75"
           />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-6 top-1/2 hidden -translate-y-1/2 select-none font-noir text-[7rem] font-extrabold leading-none text-white/[0.028] lg:block"
+          >
+            {roomCode}
+          </span>
+
+          <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="font-display text-[11px] font-bold tracking-[0.2em] text-red-soft uppercase">
+                The Interrogation Room
+              </p>
+              <h1 className="mt-1.5 font-noir text-[clamp(3rem,13vw,5.25rem)] font-extrabold leading-[0.88] tracking-[0.14em] text-ink">
+                {roomCode}
+              </h1>
+
+              {room && (
+                <div className="mt-4 flex max-w-xs items-center gap-3">
+                  <div className="h-1 flex-1 overflow-hidden bg-white/10">
+                    <div
+                      className="h-full bg-red-alert transition-[width] duration-300"
+                      style={{ width: `${fillPct}%` }}
+                    />
+                  </div>
+                  <span className="shrink-0 font-display text-xs font-bold tabular-nums text-ink-muted">
+                    {room.players.length} / {room.maxPlayers}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => handleCopy(roomCode, 'code')}
+                className="min-h-[46px] px-4 font-display text-xs tracking-[0.08em] uppercase"
+              >
+                {copiedType === 'code' ? (
+                  <Check className="h-4 w-4 text-lime-neon" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                )}
+                {copiedType === 'code' ? 'Copied' : 'Copy Code'}
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => handleCopy(inviteUrl, 'link')}
+                className="min-h-[46px] px-4 font-display text-xs tracking-[0.08em] uppercase"
+              >
+                {copiedType === 'link' ? (
+                  <Check className="h-4 w-4 text-lime-neon" aria-hidden="true" />
+                ) : (
+                  <Link2 className="h-4 w-4" aria-hidden="true" />
+                )}
+                {copiedType === 'link' ? 'Copied' : 'Copy Invite'}
+              </Button>
+            </div>
+          </div>
         </section>
-      )}
-    </PageShell>
+
+        {/* Body States */}
+        {expiredMessage ? (
+          <div className="mt-6 rounded-[4px] border border-red-alert/45 border-l-2 border-l-red-alert bg-surface p-6 sm:p-8">
+            <h2 className="font-noir text-3xl font-bold tracking-[0.02em] text-ink uppercase">
+              Room Expired
+            </h2>
+            <p className="mt-2 text-sm text-red-bright" role="alert">
+              {expiredMessage}
+            </p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <Button size="lg" onClick={() => setCreateModalOpen(true)}>
+                Create New Room
+              </Button>
+              <Link
+                to={ROUTES.JOIN}
+                className={buttonClassName({ variant: 'secondary', size: 'lg' })}
+              >
+                Join Another Room
+              </Link>
+            </div>
+          </div>
+        ) : room ? (
+          <>
+            {syncError && (
+              <ErrorBanner
+                className="mt-5"
+                message={syncError}
+                onRetry={() => void syncFromSource()}
+                retryLabel="Retry Sync"
+              />
+            )}
+
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+              {/* Suspect Lineup */}
+              <div className="lg:col-span-8">
+                <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="inline-flex items-center gap-2 font-display text-xs font-bold tracking-[0.14em] text-ink uppercase">
+                    <Users className="h-4 w-4 text-red-soft" aria-hidden="true" />
+                    Suspects in the Room
+                  </h2>
+                  <span className="font-display text-xs font-semibold tabular-nums text-ink-dim">
+                    {room.players.length} / {room.maxPlayers} seated
+                  </span>
+                </div>
+
+                <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <AnimatePresence initial={false}>
+                    {room.players.map((player, index) => (
+                      <LobbyPlayerCard
+                        key={player.id}
+                        player={player}
+                        slotNumber={index + 1}
+                        accent={avatarAccents[index % avatarAccents.length]}
+                        isCurrentPlayer={player.id === currentPlayerId}
+                        isOnline={
+                          isLiveMode &&
+                          connectionStatus === 'connected' &&
+                          onlinePlayerIds.length > 0
+                            ? onlinePlayerIds.includes(player.id)
+                            : undefined
+                        }
+                        canRemove={isViewerHost && !player.isHost}
+                        onToggleReady={() =>
+                          handleToggleReady(player.id, !player.isReady)
+                        }
+                        onRequestRemove={() => setPlayerToRemove(player)}
+                      />
+                    ))}
+                  </AnimatePresence>
+                </ul>
+
+                {openSlots > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-dashed border-white/14 bg-stage/55 px-4 py-3.5">
+                    <span className="font-display text-xs font-semibold tracking-[0.08em] text-ink-muted uppercase tabular-nums">
+                      {openSlots} open suspect slot{openSlots === 1 ? '' : 's'}
+                    </span>
+                    <span className="text-xs text-ink-dim">
+                      Share <strong className="text-ink">{roomCode}</strong> to summon friends
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Host Controls & START INVESTIGATION */}
+              <div className="lg:col-span-4">
+                <LobbyControlsPanel
+                  room={room}
+                  currentPlayerId={currentPlayerId}
+                  onStartGame={handleStartGame}
+                  onChangeCapacity={handleChangeCapacity}
+                  onAddDemoPlayer={handleAddDemoPlayer}
+                  onSwitchViewer={handleSwitchViewer}
+                  showDemoTools={!isLiveMode}
+                />
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="mt-6 rounded-[4px] border border-white/14 border-l-2 border-l-purple-electric bg-surface p-6 sm:p-8">
+            <h2 className="font-noir text-3xl font-bold tracking-[0.03em] text-ink uppercase">
+              No Room Active for {roomCode}
+            </h2>
+            <p className="mt-2 max-w-lg text-sm leading-relaxed text-ink-muted">
+              Create a new room or join with a valid code to gather suspects inside the
+              interrogation room.
+            </p>
+
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <Button size="lg" onClick={() => setCreateModalOpen(true)}>
+                Create Room
+              </Button>
+              <Link
+                to={ROUTES.JOIN}
+                className={buttonClassName({ variant: 'secondary', size: 'lg' })}
+              >
+                Join Room
+              </Link>
+              <Link
+                to={ROUTES.game(roomCode)}
+                className={buttonClassName({ variant: 'ghost', size: 'lg' })}
+              >
+                <Play className="h-4 w-4" aria-hidden="true" />
+                Preview Arena
+              </Link>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Modals */}
+      <CreateRoomPreviewModal
+        open={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+      />
+
+      <LobbyConfirmModal
+        open={playerToRemove !== null}
+        title={`Remove ${playerToRemove?.displayName ?? 'player'}?`}
+        description="They will be removed from this room immediately and will need to rejoin with the room code."
+        confirmLabel="Remove Player"
+        onConfirm={handleConfirmRemove}
+        onCancel={() => setPlayerToRemove(null)}
+      />
+
+      <LobbyConfirmModal
+        open={leaveConfirmOpen}
+        title="Leave this room?"
+        description={
+          isViewerHost && room && room.players.length > 1
+            ? 'Host privileges will transfer to the next player in the room, and your local session will be cleared.'
+            : 'Your local session for this room will be cleared and you will return to the landing page.'
+        }
+        confirmLabel="Leave Room"
+        onConfirm={handleConfirmLeave}
+        onCancel={() => setLeaveConfirmOpen(false)}
+      />
+    </div>
   );
 }

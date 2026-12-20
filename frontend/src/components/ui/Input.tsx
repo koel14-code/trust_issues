@@ -46,14 +46,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             {label && (
               <label
                 htmlFor={inputId}
-                className="text-sm font-medium text-ink"
+                className="font-display text-xs font-semibold tracking-[0.08em] text-ink-muted uppercase"
               >
                 {label}
               </label>
             )}
             {showCount && maxLength !== undefined && currentLength !== undefined && (
               <span
-                className="text-xs font-medium tabular-nums text-ink-dim"
+                className="font-display text-xs font-medium tabular-nums text-ink-dim"
                 aria-hidden="true"
               >
                 {currentLength}/{maxLength}
@@ -80,12 +80,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy}
             className={cn(
-              'h-12 w-full rounded-lg border bg-void px-4 text-sm text-ink placeholder:text-ink-dim transition-colors',
+              'h-12 w-full rounded-[4px] border bg-void-soft px-4 text-sm text-ink placeholder:text-ink-dim transition-colors',
               'focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2',
               leadingIcon ? 'pl-10' : undefined,
               error
-                ? 'border-red-alert/70 focus-visible:outline-red-alert'
-                : 'border-white/15 focus:border-lime-neon focus-visible:outline-lime-neon',
+                ? 'border-red-alert/80 focus-visible:outline-red-alert'
+                : 'border-white/16 focus:border-red-alert focus-visible:outline-lime-neon',
               'disabled:cursor-not-allowed disabled:opacity-50',
               className,
             )}

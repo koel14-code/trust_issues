@@ -8,5 +8,5 @@ export const BRAND = {
     'A fast-paced, zero-login browser social deduction game built for spontaneous chaos, absurd incidents, and 60-second verdicts.',
   modeName: 'WHO DID IT?',
   githubUrl: 'https://github.com/koel14-code/trust_issues',
-  hackathonLabel: 'Hackathon Project — Preview Build',
+  hackathonLabel: 'Hackathon Build — Mock & Live Ready',
 } as const;

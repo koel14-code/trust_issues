@@ -1,142 +1,156 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { ArrowRight, Plus, Users } from 'lucide-react';
-import { PageShell } from '../components/layout/PageShell';
+import { motion, useReducedMotion } from 'framer-motion';
+import { ArrowRight, Plus } from 'lucide-react';
+import { NoirAtmosphere } from '../components/common/NoirAtmosphere';
+import { GlitchText } from '../components/motion/GlitchText';
 import { Button, buttonClassName } from '../components/ui/Button';
-import { BRAND } from '../constants/brand';
-import { ROUTES } from '../constants/routes';
-import { HeroInterrogationStage } from '../features/gameplay/HeroInterrogationStage';
-import { HowToPlaySection } from '../features/gameplay/HowToPlaySection';
-import { GamePreviewSection } from '../features/gameplay/GamePreviewSection';
 import { SuspectEmblem } from '../features/gameplay/SuspectEmblem';
-import { fadeScaleVariants, staggerContainer, staggerItem } from '../lib/motion';
+import { CreateRoomPreviewModal } from '../features/lobby/CreateRoomPreviewModal';
+import { ROUTES } from '../constants/routes';
+import { EASE_OUT_EXPO } from '../lib/motion';
 
 export function LandingPage() {
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
+
   return (
-    <PageShell>
-      {({ openCreateRoomModal }) => (
-        <>
-          {/* Hero section with subtle GPU-friendly ambient grid drift */}
-          <section className="relative overflow-hidden bg-void py-12 sm:py-16 lg:py-22">
-            <div
-              className="pointer-events-none absolute -inset-12 stage-grid opacity-55 ambient-grid-drift"
-              aria-hidden="true"
-            />
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{
-                background:
-                  'radial-gradient(ellipse 60% 55% at 75% 45%, rgba(155, 92, 255, 0.14), transparent 70%), radial-gradient(ellipse 40% 35% at 15% 20%, rgba(200, 255, 0, 0.06), transparent 70%)',
-              }}
-              aria-hidden="true"
-            />
+    <div className="relative flex min-h-[100svh] flex-col overflow-hidden bg-void text-ink">
+      {/* Layered dark-noir atmospheric backdrop (grain, crimson cone, drifting hairline grid, vignette) */}
+      <NoirAtmosphere intensity="hero" showGrid showScanline />
 
-            {/* Dominant central masked-suspect dossier emblem (subtle atmospheric backdrop) */}
-            <div
-              className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.14] lg:left-[48%] lg:opacity-[0.18]"
-              aria-hidden="true"
+      {/* Subtle architectural viewport corner ticks */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none fixed left-4 top-4 z-10 h-5 w-5 border-l border-t border-white/20 sm:left-7 sm:top-7 sm:h-7 sm:w-7"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none fixed right-4 top-4 z-10 h-5 w-5 border-r border-t border-red-alert/45 sm:right-7 sm:top-7 sm:h-7 sm:w-7"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none fixed bottom-4 left-4 z-10 h-5 w-5 border-b border-l border-red-alert/45 sm:bottom-7 sm:left-7 sm:h-7 sm:w-7"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none fixed bottom-4 right-4 z-10 h-5 w-5 border-b border-r border-white/20 sm:bottom-7 sm:right-7 sm:h-7 sm:w-7"
+      />
+
+      {/* Dominant central masked-suspect silhouette with calm atmospheric drift */}
+      <motion.div
+        aria-hidden="true"
+        initial={shouldReduceMotion ? { opacity: 0.22 } : { opacity: 0, scale: 0.96 }}
+        animate={
+          shouldReduceMotion
+            ? { opacity: 0.22 }
+            : {
+                opacity: 0.26,
+                scale: [1, 1.028, 1],
+                y: [0, -6, 0],
+              }
+        }
+        transition={
+          shouldReduceMotion
+            ? { duration: 0.2 }
+            : {
+                opacity: { duration: 0.9, ease: EASE_OUT_EXPO },
+                scale: { duration: 11, repeat: Infinity, ease: 'easeInOut' },
+                y: { duration: 11, repeat: Infinity, ease: 'easeInOut' },
+              }
+        }
+        className="pointer-events-none fixed left-1/2 top-1/2 z-0 -translate-x-1/2 -translate-y-1/2"
+      >
+        <SuspectEmblem className="h-[320px] w-[320px] sm:h-[460px] sm:w-[460px] lg:h-[580px] lg:w-[580px]" />
+      </motion.div>
+
+      {/* Main full-viewport title composition — zero scroll required */}
+      <main
+        id="main-content"
+        className="relative z-20 flex flex-1 flex-col items-center justify-center px-5 py-10 text-center sm:px-8"
+      >
+        <div className="flex w-full max-w-4xl flex-col items-center">
+          {/* Oversized centered title centerpiece */}
+          <h1 className="flex flex-col items-center font-noir font-extrabold uppercase leading-[0.84] tracking-[-0.015em] select-none">
+            <motion.span
+              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.42, ease: EASE_OUT_EXPO }}
+              className="block text-[clamp(4.4rem,22vw,11.5rem)] text-ink drop-shadow-[0_14px_40px_rgba(0,0,0,0.75)]"
             >
-              <SuspectEmblem className="h-[340px] w-[340px] sm:h-[460px] sm:w-[460px] lg:h-[520px] lg:w-[520px]" />
-            </div>
+              TRUST
+            </motion.span>
+            <motion.span
+              initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.46, delay: 0.08, ease: EASE_OUT_EXPO }}
+              className="block text-[clamp(4.4rem,22vw,11.5rem)] text-red-alert drop-shadow-[0_0_48px_rgba(232,35,60,0.38)]"
+            >
+              <GlitchText text="ISSUES" triggerKey="hero-issues" />
+            </motion.span>
+          </h1>
 
-            <div className="relative z-10 mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-5 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
-              {/* Left editorial column */}
-              <motion.div
-                variants={staggerContainer}
-                initial="hidden"
-                animate="visible"
-                className="lg:col-span-6"
-              >
-                <motion.div variants={staggerItem} className="flex items-center gap-2.5">
-                  <span
-                    className="h-2 w-2 rounded-full bg-lime-neon reticle-pulse"
-                    aria-hidden="true"
-                  />
-                  <span className="font-display text-xs font-bold tracking-[0.18em] text-lime-neon uppercase">
-                    {BRAND.name}
-                  </span>
-                  <span className="h-px w-6 bg-white/20" aria-hidden="true" />
-                  <span className="text-xs font-medium text-ink-muted">
-                    {BRAND.tagline}
-                  </span>
-                </motion.div>
+          {/* Razor crimson divider line */}
+          <motion.span
+            aria-hidden="true"
+            initial={shouldReduceMotion ? { scaleX: 1, opacity: 1 } : { scaleX: 0, opacity: 0 }}
+            animate={{ scaleX: 1, opacity: 1 }}
+            transition={{ duration: 0.48, delay: 0.16, ease: EASE_OUT_EXPO }}
+            className="mt-6 h-[2px] w-20 bg-gradient-to-r from-transparent via-red-alert to-transparent sm:mt-8 sm:w-28"
+          />
 
-                <motion.h1
-                  variants={staggerItem}
-                  className="mt-6 font-display text-4xl font-bold leading-[0.98] tracking-[-0.035em] text-ink sm:text-5xl lg:text-[3.45rem]"
-                >
-                  YOUR FRIENDS ARE SUSPICIOUS.
-                  <br />
-                  <span className="text-lime-neon">YOUR ALIBI</span> IS QUESTIONABLE.
-                </motion.h1>
+          {/* Tagline */}
+          <motion.p
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.36, delay: 0.2, ease: EASE_OUT_EXPO }}
+            className="mt-5 max-w-[34ch] font-display text-xs font-semibold tracking-[0.22em] text-ink-muted uppercase sm:mt-6 sm:max-w-none sm:text-sm sm:tracking-[0.26em]"
+          >
+            Your enemy is closer than you think.
+          </motion.p>
 
-                <motion.p
-                  variants={staggerItem}
-                  className="mt-5 max-w-md text-base leading-relaxed text-ink-muted sm:text-lg"
-                >
-                  {BRAND.heroSupport}
-                </motion.p>
+          {/* Primary actions — interactive immediately with zero blocking */}
+          <motion.div
+            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.34, delay: 0.24, ease: EASE_OUT_EXPO }}
+            className="mt-9 flex w-full max-w-xs flex-col gap-3 sm:mt-11 sm:max-w-none sm:w-auto sm:flex-row sm:items-center sm:gap-4"
+          >
+            <Button
+              size="lg"
+              onClick={() => setCreateModalOpen(true)}
+              className="group h-13 w-full px-8 font-display text-sm font-bold tracking-[0.14em] uppercase sm:w-52"
+            >
+              <Plus
+                className="h-4 w-4 transition-transform duration-150 group-hover:rotate-90"
+                aria-hidden="true"
+              />
+              Create Room
+            </Button>
 
-                <motion.div
-                  variants={staggerItem}
-                  className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center"
-                >
-                  <Button
-                    size="lg"
-                    onClick={openCreateRoomModal}
-                    className="group w-full sm:w-auto font-display tracking-wide"
-                  >
-                    <Plus
-                      className="h-4 w-4 transition-transform duration-150 group-hover:rotate-90"
-                      aria-hidden="true"
-                    />
-                    CREATE ROOM
-                  </Button>
+            <Link
+              to={ROUTES.JOIN}
+              className={buttonClassName({
+                variant: 'secondary',
+                size: 'lg',
+                className:
+                  'group h-13 w-full px-8 font-display text-sm font-bold tracking-[0.14em] uppercase hover:border-lime-neon/65 hover:text-lime-neon sm:w-52',
+              })}
+            >
+              Join Room
+              <ArrowRight
+                className="h-4 w-4 text-ink-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-lime-neon"
+                aria-hidden="true"
+              />
+            </Link>
+          </motion.div>
+        </div>
+      </main>
 
-                  <Link
-                    to={ROUTES.JOIN}
-                    className={buttonClassName({
-                      variant: 'secondary',
-                      size: 'lg',
-                      className: 'group w-full sm:w-auto font-display tracking-wide',
-                    })}
-                  >
-                    <Users className="h-4 w-4" aria-hidden="true" />
-                    JOIN ROOM
-                    <ArrowRight
-                      className="h-4 w-4 text-ink-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-ink"
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </motion.div>
-
-                <motion.p
-                  variants={staggerItem}
-                  className="mt-5 flex flex-wrap items-center gap-2 text-xs text-ink-dim"
-                >
-                  <span className="rounded border border-white/12 bg-void/80 px-2 py-0.5 font-display font-bold tracking-[0.12em] text-lime-neon tabular-nums">
-                    [ 60S · 06 PHASES ]
-                  </span>
-                  <span>Zero login planned — temporary rooms in your browser.</span>
-                </motion.p>
-              </motion.div>
-
-              {/* Right interactive interrogation desk */}
-              <motion.div
-                variants={fadeScaleVariants}
-                initial="hidden"
-                animate="visible"
-                className="lg:col-span-6"
-              >
-                <HeroInterrogationStage />
-              </motion.div>
-            </div>
-          </section>
-
-          <HowToPlaySection />
-          <GamePreviewSection />
-        </>
-      )}
-    </PageShell>
+      <CreateRoomPreviewModal
+        open={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+      />
+    </div>
   );
 }

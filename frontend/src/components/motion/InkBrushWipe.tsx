@@ -10,7 +10,7 @@ interface InkBrushWipeProps {
 }
 
 const brushFill: Record<'red' | 'lime' | 'purple', string> = {
-  red: '#FF4057',
+  red: '#E8233C',
   lime: '#C8FF00',
   purple: '#9B5CFF',
 };
@@ -46,7 +46,7 @@ export function InkBrushWipe({
     <motion.div
       key={triggerKey}
       initial={{ opacity: 0, scaleX: 0.08 }}
-      animate={{ opacity: [0, 0.28, 0.2, 0], scaleX: [0.08, 1, 1.03, 1.05] }}
+      animate={{ opacity: [0, 0.34, 0.2, 0], scaleX: [0.08, 1, 1.03, 1.05] }}
       transition={{
         duration: 0.44,
         times: [0, 0.35, 0.65, 1],
@@ -65,12 +65,12 @@ export function InkBrushWipe({
         <path
           d="M0 24 C120 8, 220 42, 340 18 C470 -4, 620 30, 800 12 L800 156 C670 174, 520 142, 380 164 C240 184, 120 148, 0 166 Z"
           fill={color}
-          fillOpacity="0.9"
+          fillOpacity="0.92"
         />
         <path
           d="M0 58 C180 40, 360 72, 540 50 C660 36, 740 56, 800 44 L800 92 C690 108, 520 84, 340 102 C180 116, 90 92, 0 104 Z"
-          fill="#080808"
-          fillOpacity="0.24"
+          fill="#050506"
+          fillOpacity="0.28"
         />
         <circle cx="712" cy="36" r="10" fill={color} />
         <circle cx="146" cy="146" r="7" fill={color} />

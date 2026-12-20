@@ -17,13 +17,13 @@ const accentText = {
 const accentBorder = {
   lime: 'border-lime-neon/50 bg-lime-neon/10',
   purple: 'border-purple-electric/50 bg-purple-electric/12',
-  red: 'border-red-alert/50 bg-red-alert/12',
+  red: 'border-red-alert/60 bg-red-alert/14',
 };
 
 const accentLine = {
   lime: '#C8FF00',
   purple: '#9B5CFF',
-  red: '#FF4057',
+  red: '#E8233C',
 };
 
 export function HeroInterrogationStage() {
@@ -33,32 +33,42 @@ export function HeroInterrogationStage() {
     HERO_SUSPECTS.find((suspect) => suspect.id === selectedId) ?? HERO_SUSPECTS[0];
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-white/12 bg-stage stage-grid shadow-2xl">
-      {/* Subtle center spotlight */}
+    <div className="relative overflow-hidden rounded-[4px] border border-white/14 bg-stage stage-grid shadow-[0_24px_80px_rgba(0,0,0,0.72)]">
+      {/* Registration corner ticks */}
+      <span
+        className="pointer-events-none absolute left-0 top-0 z-20 h-3 w-3 border-l-2 border-t-2 border-red-alert"
+        aria-hidden="true"
+      />
+      <span
+        className="pointer-events-none absolute bottom-0 right-0 z-20 h-3 w-3 border-b-2 border-r-2 border-red-alert"
+        aria-hidden="true"
+      />
+
+      {/* Directional crimson interrogation spotlight */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 48%, rgba(155, 92, 255, 0.14), transparent 58%)',
+            'radial-gradient(circle at 50% 48%, rgba(232, 35, 60, 0.14), transparent 58%)',
         }}
         aria-hidden="true"
       />
 
-      {/* Top incident alert bar + live CountdownRing */}
+      {/* Top incident dispatch bar + condensed CountdownRing */}
       <div className="relative z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-surface/95 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-red-alert/40 bg-red-alert/12"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-red-alert/50 bg-red-alert/14"
             aria-hidden="true"
           >
-            <AlertTriangle className="h-4 w-4 text-red-alert" />
+            <AlertTriangle className="h-4 w-4 text-red-soft" />
           </span>
           <div className="min-w-0">
-            <p className="truncate font-display text-xs font-bold tracking-wide text-ink">
-              INCIDENT: Spreadsheet vanished
+            <p className="truncate font-display text-xs font-bold tracking-[0.04em] text-ink uppercase">
+              Spreadsheet vanished
             </p>
             <p className="text-[11px] text-ink-dim">
-              {SAMPLE_INCIDENT.caseNumber} — interactive preview
+              {SAMPLE_INCIDENT.caseNumber} · Live dossier preview
             </p>
           </div>
         </div>
@@ -67,16 +77,15 @@ export function HeroInterrogationStage() {
           secondsLeft={secondsLeft}
           totalSeconds={60}
           size="sm"
-          tone="lime"
+          tone="red"
           urgentThreshold={15}
           label=""
           className="shrink-0"
         />
       </div>
 
-      {/* Desktop & tablet spatial interrogation board */}
-      <div className="relative hidden h-[330px] w-full sm:block">
-        {/* Animated SVG suspicion vectors linking suspects to the selected suspect */}
+      {/* Desktop & tablet spatial evidence board */}
+      <div className="relative hidden h-[332px] w-full sm:block">
         <svg
           className="pointer-events-none absolute inset-0 h-full w-full"
           viewBox="0 0 100 100"
@@ -92,9 +101,9 @@ export function HeroInterrogationStage() {
               y2={selectedSuspect.y}
               stroke={accentLine[selectedSuspect.accent]}
               strokeWidth="0.45"
-              strokeDasharray="1.6 1.6"
+              strokeDasharray="1.8 1.6"
               initial={{ opacity: 0 }}
-              animate={{ opacity: 0.45 }}
+              animate={{ opacity: 0.55 }}
               transition={{ duration: 0.25, ease: EASE_OUT_EXPO }}
             />
           ))}
@@ -119,17 +128,17 @@ export function HeroInterrogationStage() {
                 initial={{ opacity: 0, scale: 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{
-                  duration: 0.35,
-                  delay: 0.08 + index * 0.05,
+                  duration: 0.32,
+                  delay: 0.06 + index * 0.05,
                   ease: EASE_OUT_EXPO,
                 }}
-                className="group flex flex-col items-center gap-1.5 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-lime-neon focus-visible:outline-offset-4"
+                className="group flex cursor-pointer flex-col items-center gap-1.5 rounded-[4px] focus-visible:outline-2 focus-visible:outline-lime-neon focus-visible:outline-offset-4"
                 aria-pressed={isSelected}
                 aria-label={`Inspect suspect ${suspect.codename}: ${suspect.accusation}`}
               >
                 <span
                   className={cn(
-                    'rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide whitespace-nowrap transition-opacity',
+                    'rounded-[2px] border px-2 py-0.5 font-display text-[10px] font-semibold tracking-[0.06em] uppercase whitespace-nowrap transition-opacity',
                     accentBorder[suspect.accent],
                     accentText[suspect.accent],
                     isSelected ? 'opacity-100' : 'opacity-80 group-hover:opacity-100',
@@ -142,7 +151,7 @@ export function HeroInterrogationStage() {
                   {isSelected && (
                     <span
                       className={cn(
-                        'pointer-events-none absolute -inset-2 rounded-[18px] border border-dashed reticle-pulse',
+                        'pointer-events-none absolute -inset-1.5 rounded-[5px] border border-dashed reticle-pulse',
                         suspect.accent === 'lime' && 'border-lime-neon',
                         suspect.accent === 'purple' && 'border-purple-electric',
                         suspect.accent === 'red' && 'border-red-alert',
@@ -159,7 +168,7 @@ export function HeroInterrogationStage() {
                   {isSelected && (
                     <span
                       className={cn(
-                        'absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-void bg-void',
+                        'absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-[2px] border border-void bg-void',
                         accentText[suspect.accent],
                       )}
                       aria-hidden="true"
@@ -169,7 +178,7 @@ export function HeroInterrogationStage() {
                   )}
                 </div>
 
-                <span className="rounded bg-void/90 px-1.5 py-0.5 font-display text-[11px] font-bold tracking-wider text-ink">
+                <span className="bg-void/95 px-1.5 py-0.5 font-display text-[11px] font-bold tracking-[0.1em] text-ink">
                   {suspect.codename}
                 </span>
               </motion.button>
@@ -178,8 +187,12 @@ export function HeroInterrogationStage() {
         })}
       </div>
 
-      {/* Mobile compact suspect selector */}
-      <div className="relative z-10 grid grid-cols-5 gap-1.5 px-3 py-5 sm:hidden">
+      {/* Mobile horizontal scrollable suspect strip — spacious >= 68px tap targets on 360px */}
+      <div
+        className="relative z-10 flex gap-2 overflow-x-auto px-3 py-4 sm:hidden"
+        role="group"
+        aria-label="Select suspect to inspect"
+      >
         {HERO_SUSPECTS.map((suspect) => {
           const isSelected = suspect.id === selectedSuspect.id;
 
@@ -191,30 +204,19 @@ export function HeroInterrogationStage() {
               aria-pressed={isSelected}
               aria-label={`Inspect suspect ${suspect.codename}: ${suspect.accusation}`}
               className={cn(
-                'pressable flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl p-1 cursor-pointer',
-                isSelected ? 'bg-white/8' : 'opacity-75',
+                'pressable flex min-w-[74px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[4px] border px-2 py-2.5 cursor-pointer',
+                isSelected
+                  ? cn(accentBorder[suspect.accent], 'bg-surface')
+                  : 'border-white/10 bg-void/65 opacity-80',
               )}
             >
-              <span className="relative">
-                {isSelected && (
-                  <span
-                    className={cn(
-                      'pointer-events-none absolute -inset-1 rounded-[15px] border border-dashed reticle-pulse',
-                      suspect.accent === 'lime' && 'border-lime-neon',
-                      suspect.accent === 'purple' && 'border-purple-electric',
-                      suspect.accent === 'red' && 'border-red-alert',
-                    )}
-                    aria-hidden="true"
-                  />
-                )}
-                <SuspectAvatar
-                  variant={suspect.silhouetteVariant}
-                  accent={suspect.accent}
-                  selected={isSelected}
-                  className="h-11 w-11"
-                />
-              </span>
-              <span className="font-display text-[10px] font-bold tracking-wide text-ink">
+              <SuspectAvatar
+                variant={suspect.silhouetteVariant}
+                accent={suspect.accent}
+                selected={isSelected}
+                className="h-11 w-11"
+              />
+              <span className="font-display text-[10px] font-bold tracking-[0.08em] text-ink">
                 {suspect.codename}
               </span>
             </button>
@@ -222,8 +224,8 @@ export function HeroInterrogationStage() {
         })}
       </div>
 
-      {/* Selected suspect alibi readout with smooth cross-fade */}
-      <div className="relative z-10 min-h-[112px] border-t border-white/10 bg-surface/95 px-4 py-3.5">
+      {/* Selected suspect alibi tape readout */}
+      <div className="relative z-10 min-h-[116px] border-t border-white/10 bg-surface/95 px-4 py-3.5">
         <AnimatePresence mode="wait">
           <motion.div
             key={selectedSuspect.id}
@@ -234,12 +236,12 @@ export function HeroInterrogationStage() {
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-display text-xs font-bold tracking-wider text-ink">
+                <span className="font-display text-xs font-bold tracking-[0.1em] text-ink">
                   {selectedSuspect.codename}
                 </span>
                 <span
                   className={cn(
-                    'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
+                    'rounded-[2px] border px-2 py-0.5 font-display text-[10px] font-semibold tracking-[0.05em] uppercase',
                     accentBorder[selectedSuspect.accent],
                     accentText[selectedSuspect.accent],
                   )}
@@ -247,8 +249,8 @@ export function HeroInterrogationStage() {
                   {selectedSuspect.accusation}
                 </span>
               </div>
-              <span className="text-[11px] font-medium tabular-nums text-ink-muted">
-                Suspicion {selectedSuspect.suspicionScore}%
+              <span className="font-display text-[11px] font-bold tabular-nums text-red-soft">
+                SUSPICION {selectedSuspect.suspicionScore}%
               </span>
             </div>
 
@@ -260,7 +262,7 @@ export function HeroInterrogationStage() {
 
         <div className="mt-2.5 flex items-center justify-between text-[11px] text-ink-dim">
           <span>Tap any suspect to pin their alibi</span>
-          <span>Preview only</span>
+          <span>Sample interrogation</span>
         </div>
       </div>
     </div>

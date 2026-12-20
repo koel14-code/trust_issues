@@ -14,6 +14,10 @@ interface AlibiSubmissionPhaseProps {
   onSubmitAlibi: (text: string) => { ok: boolean; message?: string };
 }
 
+/**
+ * Deliberately calm, zero-glitch interrogation desk so players can type fast
+ * on 360px phones under the 15-second deadline.
+ */
 export function AlibiSubmissionPhase({
   incidentHeadline,
   playerName,
@@ -50,25 +54,30 @@ export function AlibiSubmissionPhase({
   };
 
   return (
-    <div className="mx-auto max-w-2xl rounded-2xl border border-white/12 bg-surface p-6 sm:p-8">
+    <div className="mx-auto max-w-2xl rounded-[4px] border border-white/14 border-t-2 border-t-lime-neon bg-surface p-5 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Badge tone="lime">Alibi Submission</Badge>
+        <Badge tone="lime">03/06 · Alibi Submission</Badge>
         <span className="font-display text-xs font-bold tabular-nums text-ink-muted">
           {alibiCount} / {totalPlayers} submitted
         </span>
       </div>
 
-      <h2 className="mt-4 font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+      <h2 className="mt-4 font-noir text-4xl font-bold leading-none tracking-[0.02em] text-ink uppercase sm:text-5xl">
         Defend yourself, {playerName}.
       </h2>
-      <p className="mt-2 text-sm text-ink-muted">
-        Incident: <span className="text-ink">&ldquo;{incidentHeadline}&rdquo;</span>
+
+      {/* Pinned compact incident reminder */}
+      <p className="mt-3 border-l-2 border-red-alert/75 bg-void-soft px-3.5 py-2.5 text-sm text-ink-muted">
+        <strong className="font-display text-xs font-semibold tracking-[0.06em] text-red-soft uppercase mr-2">
+          Incident
+        </strong>
+        &ldquo;{incidentHeadline}&rdquo;
       </p>
 
       {!editing && existingAlibi ? (
         <div className="mt-6 space-y-4">
-          <div className="rounded-xl border border-lime-neon/40 bg-void p-5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-lime-neon">
+          <div className="border border-lime-neon/40 bg-void-soft p-5">
+            <div className="flex items-center gap-2 font-display text-xs font-bold tracking-[0.08em] text-lime-neon uppercase">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               Alibi locked in
             </div>
@@ -77,8 +86,8 @@ export function AlibiSubmissionPhase({
             </p>
           </div>
 
-          <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+          <Button variant="secondary" size="md" onClick={() => setEditing(true)}>
+            <Edit3 className="h-4 w-4" aria-hidden="true" />
             Edit Alibi
           </Button>
         </div>
@@ -86,13 +95,16 @@ export function AlibiSubmissionPhase({
         <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
           <div>
             <div className="mb-2 flex items-baseline justify-between gap-2">
-              <label htmlFor="alibi-textarea" className="text-sm font-medium text-ink">
+              <label
+                htmlFor="alibi-textarea"
+                className="font-display text-xs font-semibold tracking-[0.08em] text-ink-muted uppercase"
+              >
                 Your explanation
               </label>
               <span
                 className={cn(
-                  'font-display text-xs font-semibold tabular-nums',
-                  draft.length >= ALIBI_MAX_LENGTH ? 'text-red-soft' : 'text-ink-dim',
+                  'font-display text-xs font-bold tabular-nums',
+                  draft.length >= ALIBI_MAX_LENGTH - 15 ? 'text-red-soft' : 'text-ink-dim',
                 )}
               >
                 {draft.length}/{ALIBI_MAX_LENGTH}
@@ -110,7 +122,7 @@ export function AlibiSubmissionPhase({
               rows={4}
               placeholder="Explain where you were — and try not to sound guilty..."
               aria-invalid={error ? true : undefined}
-              className="w-full resize-none rounded-xl border border-white/15 bg-void p-4 text-sm leading-relaxed text-ink placeholder:text-ink-dim focus:border-lime-neon focus:outline-none"
+              className="w-full resize-none rounded-[4px] border border-white/18 bg-void-soft p-4 text-sm leading-relaxed text-ink placeholder:text-ink-dim focus:border-lime-neon focus:outline-none"
             />
 
             {error && (
@@ -120,14 +132,19 @@ export function AlibiSubmissionPhase({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-xs text-ink-dim">
-              Keep it short and convincing. Max {ALIBI_MAX_LENGTH} characters.
+              Keep it sharp. Max {ALIBI_MAX_LENGTH} characters.
             </span>
 
-            <Button type="submit" size="md" className="font-display tracking-wide">
+            <Button
+              type="submit"
+              variant="signal"
+              size="lg"
+              className="w-full font-display text-sm tracking-[0.08em] uppercase sm:w-auto"
+            >
               <Send className="h-4 w-4" aria-hidden="true" />
-              SUBMIT ALIBI
+              Submit Alibi
             </Button>
           </div>
         </form>

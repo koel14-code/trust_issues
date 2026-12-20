@@ -34,10 +34,10 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 const toneClasses: Record<ToastTone, string> = {
-  neutral: 'border-white/15 bg-surface-elevated text-ink',
-  lime: 'border-lime-neon/40 bg-surface-elevated text-ink',
-  purple: 'border-purple-electric/45 bg-surface-elevated text-ink',
-  red: 'border-red-alert/45 bg-surface-elevated text-ink',
+  neutral: 'border-white/16 border-l-white/45 bg-surface-elevated text-ink',
+  lime: 'border-white/14 border-l-lime-neon bg-surface-elevated text-ink',
+  purple: 'border-white/14 border-l-purple-electric bg-surface-elevated text-ink',
+  red: 'border-red-alert/35 border-l-red-alert bg-surface-elevated text-ink',
 };
 
 const toneIcon: Record<ToastTone, React.ReactNode> = {
@@ -103,18 +103,20 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <motion.div
               key={item.id}
               role="status"
-              initial={{ opacity: 0, y: 12, scale: 0.96 }}
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.96 }}
-              transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
+              exit={{ opacity: 0, y: 8, scale: 0.97 }}
+              transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
               className={cn(
-                'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border px-4 py-3 shadow-2xl',
+                'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[4px] border border-l-2 px-4 py-3 shadow-2xl',
                 toneClasses[item.tone],
               )}
             >
               <span className="mt-0.5">{toneIcon[item.tone]}</span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold leading-snug text-ink">{item.title}</p>
+                <p className="font-display text-sm font-semibold leading-snug text-ink">
+                  {item.title}
+                </p>
                 {item.description && (
                   <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
                     {item.description}
@@ -125,7 +127,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => dismissToast(item.id)}
                 aria-label="Dismiss notification"
-                className="pressable inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-white/8 hover:text-ink cursor-pointer"
+                className="pressable inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] text-ink-muted hover:bg-white/8 hover:text-ink cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

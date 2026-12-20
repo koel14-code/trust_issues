@@ -30,12 +30,10 @@ export function Navbar({ onCreateRoom }: NavbarProps) {
     }
   };
 
-  // Close mobile drawer whenever route changes.
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname, location.hash]);
 
-  // Close mobile drawer on Escape and lock body scroll while open.
   useEffect(() => {
     if (!menuOpen) return;
 
@@ -58,41 +56,41 @@ export function Navbar({ onCreateRoom }: NavbarProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/10 bg-void/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link
           to={ROUTES.HOME}
           onClick={() => closeMenu()}
-          className="rounded-lg py-1 focus-visible:outline-2 focus-visible:outline-lime-neon"
+          className="rounded-[3px] py-1 focus-visible:outline-2 focus-visible:outline-lime-neon"
           aria-label="TRUST ISSUES Home"
         >
           <BrandMark />
         </Link>
 
         {/* Desktop navigation */}
-        <nav className="hidden items-center gap-6 md:flex" aria-label="Primary navigation">
+        <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
           <Link
             to={howToPlayHref}
-            className="text-sm font-medium text-ink-muted transition-colors hover:text-ink"
+            className="font-display text-xs font-semibold tracking-[0.1em] text-ink-muted uppercase transition-colors hover:text-ink"
           >
             How to Play
           </Link>
           <Link
             to={aboutHref}
-            className="text-sm font-medium text-ink-muted transition-colors hover:text-ink"
+            className="font-display text-xs font-semibold tracking-[0.1em] text-ink-muted uppercase transition-colors hover:text-ink"
           >
-            About
+            Case File
           </Link>
           <Link
             to={ROUTES.JOIN}
             className={cn(
-              'text-sm font-medium transition-colors hover:text-ink',
-              isJoin ? 'text-lime-neon' : 'text-ink-muted',
+              'font-display text-xs font-semibold tracking-[0.1em] uppercase transition-colors hover:text-ink',
+              isJoin ? 'text-red-soft' : 'text-ink-muted',
             )}
             aria-current={isJoin ? 'page' : undefined}
           >
             Join Room
           </Link>
-          <Button size="sm" onClick={onCreateRoom} className="font-display tracking-wide">
+          <Button size="sm" onClick={onCreateRoom} className="font-display text-xs tracking-[0.08em] uppercase">
             Create Room
           </Button>
         </nav>
@@ -105,7 +103,7 @@ export function Navbar({ onCreateRoom }: NavbarProps) {
           aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
           aria-expanded={menuOpen}
           aria-controls={drawerId}
-          className="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 text-ink hover:border-white/30 md:hidden cursor-pointer"
+          className="pressable inline-flex h-11 w-11 items-center justify-center rounded-[4px] border border-white/15 text-ink hover:border-red-alert/60 md:hidden cursor-pointer"
         >
           {menuOpen ? (
             <X className="h-5 w-5" aria-hidden="true" />
@@ -126,7 +124,7 @@ export function Navbar({ onCreateRoom }: NavbarProps) {
               transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
               onClick={() => closeMenu(true)}
               aria-hidden="true"
-              className="fixed inset-x-0 top-16 bottom-0 z-30 bg-black/70 backdrop-blur-xs md:hidden"
+              className="fixed inset-x-0 top-16 bottom-0 z-30 bg-black/80 backdrop-blur-xs md:hidden"
             />
 
             <motion.div
@@ -135,48 +133,48 @@ export function Navbar({ onCreateRoom }: NavbarProps) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-              className="absolute inset-x-0 top-full z-40 border-b border-white/12 bg-void-soft px-5 pb-6 pt-4 shadow-2xl md:hidden"
+              className="absolute inset-x-0 top-full z-40 border-b border-red-alert/40 bg-void-soft px-4 pb-6 pt-4 shadow-2xl md:hidden"
             >
-              <nav className="flex flex-col gap-1.5" aria-label="Mobile navigation">
+              <nav className="flex flex-col divide-y divide-white/8" aria-label="Mobile navigation">
                 <Link
                   to={howToPlayHref}
                   onClick={() => closeMenu()}
-                  className="rounded-lg px-3 py-3 text-base font-medium text-ink-muted transition-colors hover:bg-white/6 hover:text-ink"
+                  className="py-3.5 font-display text-sm font-semibold tracking-[0.08em] text-ink-muted uppercase transition-colors hover:text-ink"
                 >
                   How to Play
                 </Link>
                 <Link
                   to={aboutHref}
                   onClick={() => closeMenu()}
-                  className="rounded-lg px-3 py-3 text-base font-medium text-ink-muted transition-colors hover:bg-white/6 hover:text-ink"
+                  className="py-3.5 font-display text-sm font-semibold tracking-[0.08em] text-ink-muted uppercase transition-colors hover:text-ink"
                 >
-                  About
+                  Case File
                 </Link>
-
-                <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-white/10 pt-4 sm:grid-cols-2">
-                  <Button
-                    size="lg"
-                    className="w-full font-display tracking-wide"
-                    onClick={() => {
-                      closeMenu();
-                      onCreateRoom();
-                    }}
-                  >
-                    Create Room
-                  </Button>
-                  <Link
-                    to={ROUTES.JOIN}
-                    onClick={() => closeMenu()}
-                    className={buttonClassName({
-                      variant: 'secondary',
-                      size: 'lg',
-                      className: 'w-full font-display tracking-wide',
-                    })}
-                  >
-                    Join Room
-                  </Link>
-                </div>
               </nav>
+
+              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <Button
+                  size="lg"
+                  className="w-full font-display text-sm tracking-[0.08em] uppercase"
+                  onClick={() => {
+                    closeMenu();
+                    onCreateRoom();
+                  }}
+                >
+                  Create Room
+                </Button>
+                <Link
+                  to={ROUTES.JOIN}
+                  onClick={() => closeMenu()}
+                  className={buttonClassName({
+                    variant: 'secondary',
+                    size: 'lg',
+                    className: 'w-full font-display text-sm tracking-[0.08em] uppercase',
+                  })}
+                >
+                  Join Room
+                </Link>
+              </div>
             </motion.div>
           </>
         )}

@@ -8,6 +8,8 @@ import { Badge } from '../components/ui/Badge';
 import { Input } from '../components/ui/Input';
 import { useToast } from '../components/ui/Toast';
 import { PreviewBanner } from '../components/common/PreviewBanner';
+import { NoirAtmosphere } from '../components/common/NoirAtmosphere';
+import { ErrorBanner } from '../components/common/ErrorBanner';
 import {
   DISPLAY_NAME_MAX_LENGTH,
   isValidRoomCodeFormat,
@@ -35,7 +37,6 @@ export function JoinRoomPage() {
   const navigate = useNavigate();
   const { pushToast } = useToast();
 
-  // Keep input synced if user arrives with or changes `?code=XXXXXX`.
   useEffect(() => {
     if (queryCode) {
       setRoomCode(queryCode);
@@ -119,139 +120,157 @@ export function JoinRoomPage() {
   return (
     <PageShell>
       {({ openCreateRoomModal }) => (
-        <section className="mx-auto flex max-w-xl flex-col px-5 py-12 sm:px-6 sm:py-20">
-          <Link
-            to={ROUTES.HOME}
-            className="mb-7 inline-flex w-fit items-center gap-1.5 text-sm text-ink-muted transition-colors hover:text-ink"
+        <section className="relative flex flex-1 flex-col overflow-hidden bg-void py-10 sm:py-18">
+          <NoirAtmosphere intensity="stage" />
+
+          {/* Architectural watermark */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 select-none font-noir text-[clamp(14rem,42vw,26rem)] font-extrabold leading-none text-white/[0.025]"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back to home
-          </Link>
+            60
+          </span>
 
-          <motion.div
-            variants={fadeUpVariants}
-            initial="hidden"
-            animate="visible"
-            className="rounded-2xl border border-white/12 bg-surface p-6 sm:p-8"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Badge tone={isSupabaseConfigured ? 'lime' : 'purple'}>
-                {isSupabaseConfigured ? 'Live Multiplayer' : 'Local Mock Mode'}
-              </Badge>
-              <span className="font-display text-xs font-medium text-ink-dim">/join</span>
-            </div>
+          <div className="relative z-10 mx-auto w-full max-w-lg px-4 sm:px-6">
+            <Link
+              to={ROUTES.HOME}
+              className="mb-6 inline-flex w-fit items-center gap-1.5 font-display text-xs font-semibold tracking-[0.08em] text-ink-muted uppercase transition-colors hover:text-ink"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to home
+            </Link>
 
-            <h1 className="mt-4 font-display text-3xl font-bold tracking-tight text-ink">
-              Join a room
-            </h1>
-            <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-              Enter your display name and a 6-character room code.
-            </p>
-
-            <PreviewBanner className="mt-5">
-              {isSupabaseConfigured
-                ? 'Connected to Supabase. Enter the 6-character code shared by your host.'
-                : 'Rooms are stored locally in sessionStorage for this browser tab until Supabase multiplayer is configured.'}
-            </PreviewBanner>
-
-            <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
-              <Input
-                label="Display name"
-                placeholder="e.g. Dev"
-                value={displayName}
-                onChange={(event) => {
-                  setDisplayName(event.target.value);
-                  if (nameError) setNameError(null);
-                  if (formError) setFormError(null);
-                }}
-                maxLength={DISPLAY_NAME_MAX_LENGTH}
-                showCount
-                error={nameError}
-                leadingIcon={<User className="h-4 w-4" />}
-                autoComplete="nickname"
-                disabled={submitting}
+            <motion.div
+              variants={fadeUpVariants}
+              initial="hidden"
+              animate="visible"
+              className="relative overflow-hidden rounded-[4px] border border-white/14 border-t-2 border-t-red-alert bg-surface p-6 shadow-[0_24px_80px_rgba(0,0,0,0.75)] sm:p-8"
+            >
+              <span
+                className="pointer-events-none absolute bottom-0 right-0 h-3 w-3 border-b-2 border-r-2 border-red-alert"
+                aria-hidden="true"
               />
 
-              <Input
-                label="Room code"
-                placeholder={PREVIEW_ROOM_CODE}
-                value={roomCode}
-                onChange={(event) => {
-                  setRoomCode(normalizeRoomCode(event.target.value));
-                  if (codeError) setCodeError(null);
-                  if (formError) setFormError(null);
-                }}
-                maxLength={ROOM_CODE_LENGTH}
-                error={codeError}
-                hint={
-                  queryCode
-                    ? `Pre-filled from invite link (?code=${queryCode}).`
-                    : 'Automatically converted to uppercase.'
-                }
-                leadingIcon={<KeyRound className="h-4 w-4" />}
-                autoComplete="off"
-                spellCheck={false}
-                disabled={submitting}
-                className="font-display text-base font-bold tracking-[0.22em] uppercase"
-              />
-
-              {formError && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-alert/40 bg-red-alert/10 px-4 py-3 text-sm text-red-soft"
-                >
-                  <p className="font-medium">{formError}</p>
-                </div>
-              )}
-
-              <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
-                <Button
-                  type="submit"
-                  size="lg"
-                  disabled={submitting}
-                  className="flex-1 font-display tracking-wide"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      JOINING...
-                    </>
-                  ) : (
-                    <>
-                      JOIN ROOM
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </>
-                  )}
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="lg"
-                  onClick={openCreateRoomModal}
-                  disabled={submitting}
-                  className="font-display tracking-wide"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  CREATE
-                </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Badge tone={isSupabaseConfigured ? 'lime' : 'purple'}>
+                  {isSupabaseConfigured ? 'Live Multiplayer' : 'Local Mock Mode'}
+                </Badge>
+                <span className="font-display text-[11px] font-bold tracking-[0.12em] text-ink-dim uppercase">
+                  Access Terminal
+                </span>
               </div>
-            </form>
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-5 text-xs text-ink-dim">
-              <span>Just checking the layout?</span>
-              <Link
-                to={ROUTES.room(PREVIEW_ROOM_CODE)}
-                className={buttonClassName({
-                  variant: 'ghost',
-                  size: 'sm',
-                  className: 'h-8 px-2 text-xs text-purple-soft hover:text-purple-bright',
-                })}
-              >
-                Preview /room/{PREVIEW_ROOM_CODE}
-              </Link>
-            </div>
-          </motion.div>
+              <h1 className="mt-4 font-noir text-4xl font-bold leading-none tracking-[0.02em] text-ink uppercase sm:text-5xl">
+                Join a Room
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                Enter your alias and the 6-character case code from your host.
+              </p>
+
+              <PreviewBanner className="mt-5">
+                {isSupabaseConfigured
+                  ? 'Connected to Supabase. Enter the 6-character code shared by your host.'
+                  : 'Rooms are stored locally in sessionStorage for this browser tab until Supabase multiplayer is configured.'}
+              </PreviewBanner>
+
+              <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
+                <Input
+                  label="Display name"
+                  placeholder="e.g. Dev"
+                  value={displayName}
+                  onChange={(event) => {
+                    setDisplayName(event.target.value);
+                    if (nameError) setNameError(null);
+                    if (formError) setFormError(null);
+                  }}
+                  maxLength={DISPLAY_NAME_MAX_LENGTH}
+                  showCount
+                  error={nameError}
+                  leadingIcon={<User className="h-4 w-4" />}
+                  autoComplete="nickname"
+                  disabled={submitting}
+                />
+
+                <Input
+                  label="Room code"
+                  placeholder={PREVIEW_ROOM_CODE}
+                  value={roomCode}
+                  onChange={(event) => {
+                    setRoomCode(normalizeRoomCode(event.target.value));
+                    if (codeError) setCodeError(null);
+                    if (formError) setFormError(null);
+                  }}
+                  maxLength={ROOM_CODE_LENGTH}
+                  error={codeError}
+                  hint={
+                    queryCode
+                      ? `Pre-filled from invite link (?code=${queryCode}).`
+                      : 'Automatically converted to uppercase.'
+                  }
+                  leadingIcon={<KeyRound className="h-4 w-4" />}
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={submitting}
+                  className="font-noir text-2xl font-bold tracking-[0.26em] uppercase"
+                />
+
+                {formError && <ErrorBanner message={formError} />}
+
+                {submitting && (
+                  <div className="h-[2px] w-full overflow-hidden bg-white/10" aria-hidden="true">
+                    <div className="noir-scan-bar h-full w-1/3 bg-red-alert" />
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
+                  <Button
+                    type="submit"
+                    size="lg"
+                    disabled={submitting}
+                    className="flex-1 font-display text-sm tracking-[0.08em] uppercase"
+                  >
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        Joining...
+                      </>
+                    ) : (
+                      <>
+                        Join Room
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </>
+                    )}
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="lg"
+                    onClick={openCreateRoomModal}
+                    disabled={submitting}
+                    className="font-display text-sm tracking-[0.08em] uppercase"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Create
+                  </Button>
+                </div>
+              </form>
+
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-5 text-xs text-ink-dim">
+                <span>Checking the lobby layout?</span>
+                <Link
+                  to={ROUTES.room(PREVIEW_ROOM_CODE)}
+                  className={buttonClassName({
+                    variant: 'ghost',
+                    size: 'sm',
+                    className: 'h-8 px-2 text-xs text-red-soft hover:text-red-bright',
+                  })}
+                >
+                  Preview /room/{PREVIEW_ROOM_CODE}
+                </Link>
+              </div>
+            </motion.div>
+          </div>
         </section>
       )}
     </PageShell>

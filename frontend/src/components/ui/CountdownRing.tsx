@@ -24,15 +24,15 @@ const sizeConfig: Record<
   CountdownSize,
   { dimension: number; stroke: number; text: string; caption: string }
 > = {
-  sm: { dimension: 56, stroke: 3.5, text: 'text-xs', caption: 'text-[10px]' },
-  md: { dimension: 84, stroke: 4.5, text: 'text-base', caption: 'text-[11px]' },
-  lg: { dimension: 120, stroke: 5.5, text: 'text-2xl', caption: 'text-xs' },
+  sm: { dimension: 56, stroke: 3, text: 'text-[17px]', caption: 'text-[10px]' },
+  md: { dimension: 80, stroke: 4, text: 'text-2xl', caption: 'text-[11px]' },
+  lg: { dimension: 118, stroke: 5, text: 'text-4xl', caption: 'text-xs' },
 };
 
 const strokeColor: Record<CountdownTone, string> = {
   lime: '#c8ff00',
   purple: '#9b5cff',
-  red: '#ff4057',
+  red: '#e8233c',
 };
 
 const textTone: Record<CountdownTone, string> = {
@@ -43,13 +43,14 @@ const textTone: Record<CountdownTone, string> = {
 
 /**
  * Accessible SVG radial countdown indicator formatted via `formatCountdown`.
- * Automatically shifts to alert red when remaining time hits `urgentThreshold`.
+ * Uses condensed Barlow Condensed display numerals for high-tension readability.
+ * Automatically shifts to crimson alert when remaining time hits `urgentThreshold`.
  */
 export function CountdownRing({
   secondsLeft,
   totalSeconds,
   size = 'md',
-  tone = 'lime',
+  tone = 'red',
   urgentThreshold = 15,
   label,
   className,
@@ -89,7 +90,7 @@ export function CountdownRing({
             cy={dimension / 2}
             r={radius}
             fill="none"
-            stroke="rgba(255, 255, 255, 0.1)"
+            stroke="rgba(244, 243, 239, 0.1)"
             strokeWidth={stroke}
           />
           <motion.circle
@@ -99,21 +100,21 @@ export function CountdownRing({
             fill="none"
             stroke={strokeColor[activeTone]}
             strokeWidth={stroke}
-            strokeLinecap="round"
+            strokeLinecap="butt"
             strokeDasharray={circumference}
             initial={false}
             animate={{ strokeDashoffset: dashOffset }}
             transition={
               shouldReduceMotion
                 ? { duration: 0 }
-                : { duration: 0.45, ease: EASE_OUT_EXPO }
+                : { duration: 0.4, ease: EASE_OUT_EXPO }
             }
           />
         </svg>
 
         <span
           className={cn(
-            'absolute font-display font-bold tracking-tight tabular-nums',
+            'absolute font-noir font-bold leading-none tracking-[0.02em] tabular-nums',
             text,
             textTone[activeTone],
           )}

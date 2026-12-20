@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, Loader2, Radio, RotateCcw, Users } from 'lucide-react';
+import { ArrowLeft, Radio, RotateCcw, Users } from 'lucide-react';
 import { PageShell } from '../components/layout/PageShell';
 import { Button } from '../components/ui/Button';
 import { PreviewBanner } from '../components/common/PreviewBanner';
+import { NoirAtmosphere } from '../components/common/NoirAtmosphere';
+import { ErrorBanner } from '../components/common/ErrorBanner';
 import { useToast } from '../components/ui/Toast';
 import { ArenaHeader } from '../features/gameplay/arena/ArenaHeader';
 import { PhaseChapterBanner } from '../components/motion/PhaseChapterBanner';
@@ -75,7 +77,6 @@ export function GamePage() {
     return initial.players[0]?.id ?? '';
   });
 
-  // Reload mock round cleanly if the URL room code changes.
   useEffect(() => {
     const loaded = getOrCreateMockGame(roomCode);
     setGame(loaded);
@@ -102,14 +103,12 @@ export function GamePage() {
     setLiveViewerId((prev) => prev ?? res.data.viewerPlayerId);
   }, [roomCode]);
 
-  // Initial snapshot load once per roomCode in live mode.
   useEffect(() => {
     if (!isLiveMode) return;
     finalizingRef.current = false;
     void loadLiveSnapshot();
   }, [isLiveMode, loadLiveSnapshot]);
 
-  // Subscribe cleanly ONCE per (isLiveMode, roomCode, liveViewerId) — zero reconnect churn.
   useEffect(() => {
     if (!isLiveMode) return;
 
@@ -305,7 +304,7 @@ export function GamePage() {
           pushToast({ title: res.message, tone: 'red' });
           return;
         }
-        pushToast({ title: 'Vote locked in', tone: 'purple' });
+        pushToast({ title: 'Vote locked in', tone: 'red' });
         void fetchLiveRoomSnapshot(roomCode).then((snap) => {
           if (snap.ok) setLiveSnapshot(snap.data);
         });
@@ -320,7 +319,7 @@ export function GamePage() {
     }
     const targetName = game.players.find((p) => p.id === targetId)?.displayName ?? 'suspect';
     persistGame(result.state);
-    pushToast({ title: `Vote locked on ${targetName}`, tone: 'purple' });
+    pushToast({ title: `Vote locked on ${targetName}`, tone: 'red' });
   };
 
   const handlePlayAgain = () => {
@@ -355,25 +354,22 @@ export function GamePage() {
   return (
     <PageShell>
       {() => (
-        <section className="relative overflow-hidden bg-void py-8 sm:py-12">
-          <div
-            className="pointer-events-none absolute inset-0 stage-grid opacity-35"
-            aria-hidden="true"
-          />
+        <section className="relative flex-1 overflow-hidden bg-void py-6 sm:py-10">
+          <NoirAtmosphere intensity="stage" />
 
-          <div className="relative z-10 mx-auto max-w-5xl space-y-5 px-5 sm:px-6 lg:px-8">
+          <div className="relative z-10 mx-auto max-w-5xl space-y-4 px-4 sm:space-y-5 sm:px-6 lg:px-8">
             {/* Top utility bar */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Link
                 to={ROUTES.room(roomCode)}
-                className="inline-flex w-fit items-center gap-1.5 text-sm text-ink-muted transition-colors hover:text-ink"
+                className="inline-flex w-fit items-center gap-1.5 font-display text-xs font-semibold tracking-[0.08em] text-ink-muted uppercase transition-colors hover:text-ink"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Back to lobby
               </Link>
 
               <div className="flex flex-wrap items-center gap-3">
-                <span className="inline-flex items-center gap-1.5 text-xs text-ink-dim">
+                <span className="inline-flex items-center gap-1.5 font-display text-[11px] font-semibold tracking-[0.08em] text-ink-dim uppercase">
                   <Radio className="h-3.5 w-3.5" aria-hidden="true" />
                   {isLiveMode ? `Live (${liveStatus})` : 'Local mock arena'}
                 </span>
@@ -389,17 +385,15 @@ export function GamePage() {
               {isLiveMode ? (
                 <span className="max-w-2xl">
                   <strong>Live Supabase mode:</strong> Server-authoritative timestamps,
-                  private role delivery over HTTPS, and Realtime room events are active.
-                  Connection status: <strong>{liveStatus}</strong>.
+                  private role delivery over HTTPS, and Realtime room events active.
                 </span>
               ) : (
                 <>
                   <span className="max-w-2xl">
-                    <strong>Local mock mode:</strong> All 6 phases run in this browser tab.{' '}
+                    <strong>Local mock mode:</strong> All 6 phases run in this tab.{' '}
                     {game.isDemoRoster
                       ? 'Using a 4-player demo roster because no mock lobby existed.'
-                      : 'Using players from your mock lobby.'}{' '}
-                    Secret roles stay private to the active viewer until Final Reveal.
+                      : 'Using players from your mock lobby.'}
                   </span>
 
                   <div className="flex shrink-0 items-center gap-2">
@@ -411,7 +405,7 @@ export function GamePage() {
                       id="arena-viewer-select"
                       value={activeViewer?.id ?? ''}
                       onChange={(event) => setViewerId(event.target.value)}
-                      className="h-8 rounded-lg border border-purple-electric/35 bg-void px-2.5 text-xs font-medium text-ink focus:border-lime-neon focus:outline-none"
+                      className="h-9 rounded-[4px] border border-purple-electric/40 bg-void-soft px-2.5 text-xs font-medium text-ink focus:border-red-alert focus:outline-none"
                     >
                       {game.players.map((player) => (
                         <option key={player.id} value={player.id}>
@@ -425,15 +419,11 @@ export function GamePage() {
             </PreviewBanner>
 
             {isLiveMode && liveError && (
-              <div
-                role="alert"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-alert/40 bg-red-alert/10 px-4 py-3 text-sm text-red-soft"
-              >
-                <span>{liveError}</span>
-                <Button variant="secondary" size="sm" onClick={() => void loadLiveSnapshot()}>
-                  Retry Sync
-                </Button>
-              </div>
+              <ErrorBanner
+                message={liveError}
+                onRetry={() => void loadLiveSnapshot()}
+                retryLabel="Retry Sync"
+              />
             )}
 
             {/* Brief non-blocking kinetic chapter flash (<460ms) for heavy phases only */}
@@ -526,13 +516,19 @@ export function GamePage() {
                   )}
 
                   {phaseId === 'final-reveal' && isLiveMode && !finalResults && (
-                    <div className="mx-auto max-w-md rounded-2xl border border-purple-electric/40 bg-surface p-8 text-center">
-                      <Loader2 className="mx-auto h-8 w-8 animate-spin text-lime-neon" aria-hidden="true" />
-                      <h2 className="mt-4 font-display text-xl font-bold text-ink">
-                        Finalizing verdict...
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="mx-auto max-w-md rounded-[4px] border border-red-alert/45 border-t-2 border-t-red-alert bg-surface p-8 text-center"
+                    >
+                      <h2 className="font-noir text-3xl font-bold tracking-[0.04em] text-ink uppercase">
+                        Verifying Sealed Votes
                       </h2>
-                      <p className="mt-2 text-sm text-ink-muted">
-                        Waiting for authoritative vote tally and scoring from the server.
+                      <div className="mx-auto mt-5 h-[2px] w-full max-w-xs overflow-hidden bg-white/12">
+                        <div className="noir-scan-bar h-full w-1/3 bg-red-alert" />
+                      </div>
+                      <p className="mt-4 text-sm text-ink-muted">
+                        Awaiting authoritative vote tally and scoring from the server.
                       </p>
                     </div>
                   )}

@@ -3,6 +3,7 @@ import { ARENA_PHASES, type PhaseClockSnapshot } from '../../../lib/gameEngine';
 import { CountdownRing } from '../../../components/ui/CountdownRing';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
+import { formatCountdown } from '../../../lib/timer';
 import { cn } from '../../../lib/cn';
 
 interface ArenaHeaderProps {
@@ -37,12 +38,23 @@ export function ArenaHeader({
   onNextPhase,
 }: ArenaHeaderProps) {
   const isLastPhase = clock.phaseIndex === ARENA_PHASES.length - 1;
+  const totalFormatted = formatCountdown(clock.totalSecondsLeft);
+  const phaseIndexStr = String(clock.phaseIndex + 1).padStart(2, '0');
 
   return (
-    <div className="rounded-2xl border border-white/12 bg-surface/95 p-4 sm:p-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        {/* Phase identity & room tag */}
-        <div className="flex items-center gap-4">
+    <div className="rounded-[4px] border border-white/14 bg-surface/95 p-3.5 sm:p-5">
+      <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+        {/* Compact single-row timer + phase identity even on 360px phones */}
+        <div className="flex items-center gap-3.5 sm:gap-4">
+          <CountdownRing
+            secondsLeft={clock.phaseSecondsLeft}
+            totalSeconds={clock.phase.durationSeconds}
+            size="sm"
+            tone={clock.phase.accent}
+            urgentThreshold={3}
+            label=""
+            className="shrink-0 sm:hidden"
+          />
           <CountdownRing
             secondsLeft={clock.phaseSecondsLeft}
             totalSeconds={clock.phase.durationSeconds}
@@ -50,30 +62,37 @@ export function ArenaHeader({
             tone={clock.phase.accent}
             urgentThreshold={3}
             label=""
-            className="shrink-0"
+            className="hidden shrink-0 sm:inline-flex"
           />
 
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={phaseTone[clock.phase.accent]}>
-                Phase {clock.phaseIndex + 1}/6 — {clock.phase.label}
+                {phaseIndexStr}/06 · {clock.phase.label}
               </Badge>
-              <span className="font-display text-xs font-bold tracking-[0.14em] text-ink-dim">
+              <span className="font-display text-[11px] font-bold tracking-[0.14em] text-ink-dim uppercase">
                 {roomCode} · R{roundNumber}
               </span>
             </div>
 
-            <p className="mt-2 font-display text-sm font-medium text-ink-muted tabular-nums">
-              Total round remaining:{' '}
-              <span className={clock.totalSecondsLeft <= 10 ? 'text-red-soft font-bold' : 'text-ink font-bold'}>
-                {clock.totalSecondsLeft}s
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+              <span className="font-display text-[11px] font-semibold tracking-[0.06em] text-ink-dim uppercase">
+                Round Left
+              </span>
+              <span
+                className={cn(
+                  'font-noir text-2xl font-bold leading-none tabular-nums',
+                  clock.totalSecondsLeft <= 10 ? 'text-red-soft' : 'text-ink',
+                )}
+              >
+                {totalFormatted}
               </span>
               {isPaused && (
-                <span className="ml-2 text-xs font-semibold text-purple-soft">
-                  (Paused)
+                <span className="font-display text-[11px] font-bold tracking-[0.06em] text-purple-soft uppercase">
+                  Paused
                 </span>
               )}
-            </p>
+            </div>
           </div>
         </div>
 
@@ -104,7 +123,7 @@ export function ArenaHeader({
                 variant="ghost"
                 size="sm"
                 onClick={onNextPhase}
-                className="border-white/10 text-purple-soft hover:border-purple-electric/40 hover:text-purple-bright"
+                className="border-white/14 text-purple-soft hover:border-purple-electric/50 hover:text-purple-bright"
               >
                 Next Phase
                 <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
@@ -114,9 +133,9 @@ export function ArenaHeader({
         )}
       </div>
 
-      {/* 6-phase horizontal segmented timeline rail */}
+      {/* Ultra-thin 6-segment timeline rail */}
       <ol
-        className="mt-4 grid grid-cols-6 gap-1.5"
+        className="mt-3.5 grid grid-cols-6 gap-1"
         aria-label="Round phase progress"
       >
         {ARENA_PHASES.map((phase, index) => {
@@ -130,10 +149,10 @@ export function ArenaHeader({
 
           return (
             <li key={phase.id} className="min-w-0">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div className="h-1 w-full overflow-hidden bg-white/10">
                 <div
                   className={cn(
-                    'h-full rounded-full transition-[width] duration-150',
+                    'h-full transition-[width] duration-150',
                     barColor[phase.accent],
                     isCompleted ? 'opacity-65' : 'opacity-100',
                   )}
@@ -142,7 +161,7 @@ export function ArenaHeader({
               </div>
               <span
                 className={cn(
-                  'mt-1.5 hidden truncate font-display text-[10px] font-semibold tracking-wider uppercase sm:block',
+                  'mt-1.5 hidden truncate font-display text-[10px] font-semibold tracking-[0.08em] uppercase sm:block',
                   isCurrent ? 'text-ink' : isCompleted ? 'text-ink-muted' : 'text-ink-dim',
                 )}
               >

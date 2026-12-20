@@ -29,14 +29,12 @@ export function Modal({ open, onClose, title, description, children }: ModalProp
   useEffect(() => {
     if (!open) return;
 
-    // Remember whichever element triggered the modal so focus returns on close.
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    // Focus the first interactive control inside the dialog once mounted.
     const rafId = window.requestAnimationFrame(() => {
       const dialog = dialogRef.current;
       if (!dialog) return;
@@ -106,7 +104,7 @@ export function Modal({ open, onClose, title, description, children }: ModalProp
             transition={{ duration: 0.18, ease: EASE_OUT_EXPO }}
             onClick={onClose}
             aria-hidden="true"
-            className="absolute inset-0 bg-black/75 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/82 backdrop-blur-sm"
           />
 
           <motion.div
@@ -120,11 +118,14 @@ export function Modal({ open, onClose, title, description, children }: ModalProp
             initial="hidden"
             animate="visible"
             exit="exit"
-            className="relative z-10 w-full max-w-md rounded-2xl border border-white/12 bg-surface p-6 shadow-2xl focus:outline-none"
+            className="relative z-10 w-full max-w-md overflow-hidden rounded-[4px] border border-white/16 border-t-2 border-t-red-alert bg-surface p-6 shadow-[0_24px_80px_rgba(0,0,0,0.85)] focus:outline-none sm:p-7"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id={titleId} className="text-xl font-bold tracking-tight text-ink">
+                <h2
+                  id={titleId}
+                  className="font-noir text-3xl font-bold tracking-[0.02em] text-ink uppercase"
+                >
                   {title}
                 </h2>
                 {description && (
@@ -140,13 +141,13 @@ export function Modal({ open, onClose, title, description, children }: ModalProp
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="pressable inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/12 text-ink-muted hover:border-white/30 hover:text-ink cursor-pointer"
+                className="pressable inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] border border-white/14 text-ink-muted hover:border-red-alert/55 hover:text-ink cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="mt-5">{children}</div>
+            <div className="mt-6">{children}</div>
           </motion.div>
         </div>
       )}

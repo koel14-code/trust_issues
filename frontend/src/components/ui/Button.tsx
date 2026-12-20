@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import { cn } from '../../lib/cn';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type ButtonVariant = 'primary' | 'signal' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -11,19 +11,21 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
+    'bg-red-alert text-ink hover:bg-[#ff2c46] border border-red-alert font-semibold shadow-[0_0_24px_rgba(232,35,60,0.22)] hover:shadow-[0_0_30px_rgba(232,35,60,0.34)]',
+  signal:
     'bg-lime-neon text-void hover:bg-lime-hover border border-lime-neon font-semibold',
   secondary:
-    'bg-surface text-white border border-white/15 hover:border-white/35 hover:bg-surface-elevated font-medium',
+    'bg-surface/90 text-ink border border-white/18 hover:border-white/40 hover:bg-surface-elevated font-medium',
   ghost:
-    'bg-transparent text-ink-muted border border-transparent hover:text-white hover:bg-white/5 font-medium',
+    'bg-transparent text-ink-muted border border-transparent hover:text-ink hover:bg-white/6 font-medium',
   danger:
-    'bg-red-alert/15 text-red-alert border border-red-alert/40 hover:bg-red-alert/25 font-semibold',
+    'bg-red-alert/12 text-red-soft border border-red-alert/45 hover:bg-red-alert/22 hover:text-red-bright font-semibold',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'h-9 px-3.5 text-sm rounded-lg gap-1.5',
-  md: 'h-11 px-5 text-sm rounded-lg gap-2',
-  lg: 'h-12 px-6 text-base rounded-lg gap-2.5',
+  sm: 'h-9 px-3.5 text-sm rounded-[4px] gap-1.5',
+  md: 'h-11 px-5 text-sm rounded-[4px] gap-2',
+  lg: 'h-12 px-6 text-[0.95rem] rounded-[4px] gap-2.5',
 };
 
 export function buttonClassName({
@@ -36,7 +38,7 @@ export function buttonClassName({
   className?: string;
 }): string {
   return cn(
-    'pressable inline-flex items-center justify-center whitespace-nowrap cursor-pointer select-none disabled:opacity-45 disabled:cursor-not-allowed',
+    'pressable inline-flex items-center justify-center whitespace-nowrap cursor-pointer select-none disabled:opacity-45 disabled:cursor-not-allowed disabled:shadow-none',
     variantClasses[variant],
     sizeClasses[size],
     className,

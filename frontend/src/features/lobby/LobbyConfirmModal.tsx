@@ -22,9 +22,9 @@ export function LobbyConfirmModal({
   return (
     <Modal open={open} onClose={onCancel} title={title} description={description}>
       <div className="space-y-5">
-        <div className="flex items-start gap-3 rounded-xl border border-red-alert/35 bg-red-alert/10 px-4 py-3 text-xs leading-relaxed text-red-soft">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-alert" aria-hidden="true" />
-          <span>This action updates the local session room immediately.</span>
+        <div className="flex items-start gap-3 border-l-2 border-red-alert bg-red-alert/10 px-4 py-3 text-xs leading-relaxed text-red-bright">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-soft" aria-hidden="true" />
+          <span>This action updates the room state immediately.</span>
         </div>
 
         <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -32,7 +32,7 @@ export function LobbyConfirmModal({
             variant="danger"
             size="md"
             onClick={onConfirm}
-            className="flex-1 font-display tracking-wide"
+            className="flex-1 font-display text-xs tracking-[0.08em] uppercase"
           >
             {confirmLabel}
           </Button>

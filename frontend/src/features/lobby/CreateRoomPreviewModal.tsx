@@ -5,6 +5,7 @@ import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Input } from '../../components/ui/Input';
+import { ErrorBanner } from '../../components/common/ErrorBanner';
 import { useToast } from '../../components/ui/Toast';
 import {
   DEFAULT_MAX_PLAYERS,
@@ -33,7 +34,6 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
   const navigate = useNavigate();
   const { pushToast } = useToast();
 
-  // Clear transient errors whenever the modal closes.
   useEffect(() => {
     if (!open) {
       setNameError(null);
@@ -78,7 +78,6 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
       return;
     }
 
-    // Brief visual feedback for local mock mode (fallback when Supabase is unconfigured).
     window.setTimeout(() => {
       const result = createMockRoom({ displayName: nameCheck.value, maxPlayers });
       setSubmitting(false);
@@ -109,12 +108,16 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
     <Modal
       open={open}
       onClose={onClose}
-      title="Create a room"
-      description="Spin up a temporary WHO DID IT? lobby in this browser tab."
+      title="Open a Case Room"
+      description={
+        isSupabaseConfigured
+          ? 'Spin up a live WHO DID IT? lobby and share the 6-character code.'
+          : 'Spin up a local mock WHO DID IT? lobby inside this browser tab.'
+      }
     >
       <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-purple-electric/30 bg-purple-electric/8 px-3.5 py-2.5">
-          <span className="text-xs leading-snug text-purple-bright">
+        <div className="flex items-center justify-between gap-2 border border-white/10 border-l-2 border-l-purple-electric bg-void-soft px-3.5 py-2.5">
+          <span className="text-xs leading-snug text-ink-muted">
             {isSupabaseConfigured
               ? 'Connected to Supabase — room syncs live across devices.'
               : 'Local mock room — Supabase env vars not configured yet.'}
@@ -142,14 +145,16 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
 
         <div>
           <div className="mb-2 flex items-baseline justify-between gap-2">
-            <span className="text-sm font-medium text-ink">Max players</span>
+            <span className="font-display text-xs font-semibold tracking-[0.08em] text-ink-muted uppercase">
+              Max suspects
+            </span>
             <span className="text-xs text-ink-dim">
               {MIN_MAX_PLAYERS} to {MAX_MAX_PLAYERS} players
             </span>
           </div>
 
           <div
-            className="flex items-center justify-between rounded-xl border border-white/15 bg-void p-1.5"
+            className="flex items-center justify-between rounded-[4px] border border-white/16 bg-void-soft p-1.5"
             role="group"
             aria-label="Maximum player count"
           >
@@ -158,19 +163,21 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
               onClick={() => setMaxPlayers((count) => Math.max(MIN_MAX_PLAYERS, count - 1))}
               disabled={submitting || maxPlayers <= MIN_MAX_PLAYERS}
               aria-label="Decrease max players"
-              className="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-surface text-ink hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+              className="pressable inline-flex h-11 w-11 items-center justify-center rounded-[3px] border border-white/12 bg-surface text-ink hover:border-red-alert/60 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
             >
               <Minus className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            <div className="text-center">
+            <div className="flex items-baseline gap-2 text-center">
               <span
-                className="font-display text-2xl font-bold tabular-nums text-lime-neon"
+                className="font-noir text-4xl font-bold leading-none tabular-nums text-ink"
                 aria-live="polite"
               >
                 {maxPlayers}
               </span>
-              <span className="ml-2 text-xs text-ink-muted">players</span>
+              <span className="font-display text-xs font-semibold tracking-[0.08em] text-ink-dim uppercase">
+                players
+              </span>
             </div>
 
             <button
@@ -178,33 +185,29 @@ export function CreateRoomPreviewModal({ open, onClose }: CreateRoomPreviewModal
               onClick={() => setMaxPlayers((count) => Math.min(MAX_MAX_PLAYERS, count + 1))}
               disabled={submitting || maxPlayers >= MAX_MAX_PLAYERS}
               aria-label="Increase max players"
-              className="pressable inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/10 bg-surface text-ink hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
+              className="pressable inline-flex h-11 w-11 items-center justify-center rounded-[3px] border border-white/12 bg-surface text-ink hover:border-red-alert/60 disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {formError && (
-          <p className="text-xs font-medium text-red-soft" role="alert">
-            {formError}
-          </p>
-        )}
+        {formError && <ErrorBanner message={formError} />}
 
         <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
           <Button
             type="submit"
             size="lg"
             disabled={submitting}
-            className="flex-1 font-display tracking-wide"
+            className="flex-1 font-display text-sm tracking-[0.08em] uppercase"
           >
             {submitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                CREATING...
+                Creating...
               </>
             ) : (
-              'CREATE ROOM'
+              'Create Room'
             )}
           </Button>
           <Button

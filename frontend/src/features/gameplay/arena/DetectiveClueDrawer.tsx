@@ -10,8 +10,7 @@ interface DetectiveClueDrawerProps {
 }
 
 /**
- * Calm, compact collapsible dossier drawer visible ONLY to the Detective role.
- * Keeps the Investigation board uncluttered while preserving quick clue access.
+ * Calm, compact collapsible encrypted dossier drawer visible ONLY to the Detective role.
  */
 export function DetectiveClueDrawer({ clue }: DetectiveClueDrawerProps) {
   const [open, setOpen] = useState(true);
@@ -19,19 +18,19 @@ export function DetectiveClueDrawer({ clue }: DetectiveClueDrawerProps) {
   if (!clue) return null;
 
   return (
-    <div className="relative z-10 mt-5 overflow-hidden rounded-xl border border-purple-electric/45 bg-void">
+    <div className="relative z-10 mt-5 overflow-hidden rounded-[4px] border border-purple-electric/50 border-l-2 border-l-purple-electric bg-void-soft">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="pressable flex w-full items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer hover:bg-purple-electric/8"
+        className="pressable flex min-h-[46px] w-full items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer hover:bg-purple-electric/10"
       >
         <span className="flex items-center gap-2 font-display text-xs font-bold tracking-[0.12em] text-purple-soft uppercase">
           <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
           Detective Private Clue
-          <span className="hidden items-center gap-1 rounded border border-purple-electric/35 px-1.5 py-0.5 text-[10px] font-semibold tracking-normal text-purple-bright normal-case sm:inline-flex">
+          <span className="hidden items-center gap-1 rounded-[2px] border border-purple-electric/40 px-1.5 py-0.5 text-[10px] font-semibold tracking-normal text-purple-bright normal-case sm:inline-flex">
             <Lock className="h-2.5 w-2.5" aria-hidden="true" />
-            Only you
+            Encrypted · Only you
           </span>
         </span>
         <ChevronDown

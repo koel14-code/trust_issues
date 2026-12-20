@@ -37,9 +37,9 @@ export function HowToPlaySection() {
   return (
     <section
       id="how-to-play"
-      className="scroll-mt-20 border-t border-white/8 bg-void py-20 sm:py-24"
+      className="scroll-mt-20 border-t border-white/10 bg-void-soft py-18 sm:py-24"
     >
-      <div className="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <motion.div
           variants={fadeUpVariants}
           initial="hidden"
@@ -47,19 +47,19 @@ export function HowToPlaySection() {
           viewport={VIEWPORT_ONCE}
           className="max-w-2xl"
         >
-          <p className="font-display text-xs font-bold tracking-[0.16em] text-lime-neon uppercase">
+          <p className="font-display text-xs font-bold tracking-[0.16em] text-red-soft uppercase">
             How it plays
           </p>
-          <h2 className="mt-2.5 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-            One minute from invite link to instant betrayal.
+          <h2 className="mt-2 font-noir text-4xl font-bold leading-[0.95] tracking-[0.01em] text-ink uppercase sm:text-6xl">
+            One minute from invite link to betrayal.
           </h2>
-          <p className="mt-3 text-base leading-relaxed text-ink-muted">
-            Built for quick multiplayer rounds — no rulebook study, no half-hour
-            commitment, just fast bluffs and immediate rematches.
+          <p className="mt-3 max-w-lg text-base leading-relaxed text-ink-muted">
+            Built for rapid rounds — zero accounts, fast bluffs, and immediate rematches
+            right in your browser.
           </p>
         </motion.div>
 
-        {/* Open editorial 3-step sequence separated by hairlines */}
+        {/* Open editorial 3-act sequence separated by crisp hairlines */}
         <motion.div
           variants={staggerContainer}
           initial="hidden"
@@ -72,20 +72,17 @@ export function HowToPlaySection() {
               key={step.number}
               variants={staggerItem}
               className={cn(
-                'py-8 md:py-10',
+                'py-7 md:py-10',
                 index === 0 && 'md:pr-8',
                 index === 1 && 'md:px-8',
                 index === 2 && 'md:pl-8',
               )}
             >
               <div className="flex items-baseline gap-3">
-                <span className="font-display text-4xl font-bold tracking-tight text-lime-neon tabular-nums">
+                <span className="font-noir text-5xl font-bold leading-none text-red-alert tabular-nums">
                   {step.number}
                 </span>
-                <span className="text-xs font-medium text-ink-dim" aria-hidden="true">
-                  —
-                </span>
-                <h3 className="font-display text-lg font-bold tracking-tight text-ink">
+                <h3 className="font-display text-base font-bold tracking-[0.04em] text-ink uppercase">
                   {step.title}
                 </h3>
               </div>
@@ -98,7 +95,7 @@ export function HowToPlaySection() {
           ))}
         </motion.div>
 
-        {/* Connected horizontal 60-second phase rail */}
+        {/* Interactive 60-second phase filmstrip */}
         <motion.div
           variants={fadeUpVariants}
           initial="hidden"
@@ -107,16 +104,16 @@ export function HowToPlaySection() {
           className="mt-12"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-display text-base font-semibold text-ink">
-              Intended 60-second round flow
+            <h3 className="font-display text-sm font-bold tracking-[0.08em] text-ink uppercase">
+              60-second round sequence
             </h3>
             <span className="text-xs text-ink-dim">
-              Select a phase to preview — planned timing, not yet live
+              Select any phase to inspect what happens
             </span>
           </div>
 
           <div
-            className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+            className="mt-4 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6"
             role="group"
             aria-label="60-second round phases"
           >
@@ -130,10 +127,10 @@ export function HowToPlaySection() {
                   onClick={() => setActivePhaseId(phase.id)}
                   aria-pressed={isActive}
                   className={cn(
-                    'pressable flex flex-col items-start border-t-2 px-3 py-3 text-left transition-colors cursor-pointer rounded-b-lg',
+                    'pressable flex min-h-[68px] flex-col items-start border-t-2 px-3 py-3 text-left transition-colors cursor-pointer',
                     isActive
                       ? cn(activeBorder[phase.accent], 'bg-surface')
-                      : 'border-white/15 bg-transparent hover:border-white/35 hover:bg-white/4',
+                      : 'border-white/14 bg-void/40 hover:border-white/35 hover:bg-surface/60',
                   )}
                 >
                   <div className="flex items-center gap-2">
@@ -146,7 +143,7 @@ export function HowToPlaySection() {
                     />
                     <span
                       className={cn(
-                        'font-display text-xs font-bold tabular-nums',
+                        'font-noir text-base font-bold leading-none tracking-[0.04em] tabular-nums',
                         isActive ? rangeColor[phase.accent] : 'text-ink-dim',
                       )}
                     >
@@ -155,7 +152,7 @@ export function HowToPlaySection() {
                   </div>
                   <span
                     className={cn(
-                      'mt-1.5 font-display text-sm font-semibold',
+                      'mt-1.5 font-display text-xs font-semibold tracking-[0.02em]',
                       isActive ? 'text-ink' : 'text-ink-muted',
                     )}
                   >
@@ -166,7 +163,7 @@ export function HowToPlaySection() {
             })}
           </div>
 
-          <div className="mt-3 min-h-[64px] border-l-2 border-white/15 pl-4 py-1">
+          <div className="mt-3 min-h-[60px] border-l-2 border-red-alert/70 pl-4 py-1.5">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activePhase.id}
@@ -178,11 +175,11 @@ export function HowToPlaySection() {
               >
                 <span
                   className={cn(
-                    'font-display text-sm font-bold tabular-nums',
+                    'font-noir text-xl font-bold leading-none tracking-[0.04em] uppercase tabular-nums',
                     rangeColor[activePhase.accent],
                   )}
                 >
-                  {activePhase.range} — {activePhase.label}
+                  {activePhase.range} · {activePhase.label}
                 </span>
                 <span className="text-sm text-ink-muted">{activePhase.description}</span>
               </motion.div>

@@ -5,6 +5,7 @@ import { ROUTES } from './constants/routes';
 import { AnimatedPage } from './components/common/AnimatedPage';
 import { ScrollToTop } from './components/common/ScrollToTop';
 import { ToastProvider } from './components/ui/Toast';
+import { NoirAtmosphere } from './components/common/NoirAtmosphere';
 import { LandingPage } from './pages/LandingPage';
 
 // Route-level code splitting keeps the initial landing bundle lean.
@@ -26,11 +27,20 @@ function RouteLoadingFallback() {
     <div
       role="status"
       aria-live="polite"
-      className="flex min-h-[100svh] items-center justify-center bg-void text-ink-muted"
+      className="relative flex min-h-[100svh] flex-col items-center justify-center overflow-hidden bg-void px-6 text-center"
     >
-      <span className="font-display text-sm tracking-wider uppercase">
-        Loading arena...
-      </span>
+      <NoirAtmosphere intensity="subtle" />
+      <div className="relative z-10 flex w-full max-w-xs flex-col items-center gap-4">
+        <span className="font-noir text-3xl font-bold tracking-[0.08em] text-ink uppercase">
+          Opening Case File
+        </span>
+        <div className="h-[2px] w-full overflow-hidden bg-white/12">
+          <div className="noir-scan-bar h-full w-1/3 bg-red-alert" />
+        </div>
+        <span className="font-display text-[11px] font-semibold tracking-[0.14em] text-ink-dim uppercase">
+          Preparing arena...
+        </span>
+      </div>
     </div>
   );
 }

@@ -16,7 +16,7 @@ interface PhaseChapterBannerProps {
 const accentText: Record<'lime' | 'purple' | 'red', string> = {
   lime: 'text-lime-neon',
   purple: 'text-purple-soft',
-  red: 'text-red-alert',
+  red: 'text-red-soft',
 };
 
 const accentRule: Record<'lime' | 'purple' | 'red', string> = {
@@ -55,7 +55,11 @@ export function PhaseChapterBanner({
       {visible && (
         <motion.div
           key={triggerKey}
-          variants={shouldReduceMotion ? { hidden: { opacity: 0 }, visible: { opacity: 1 }, exit: { opacity: 0 } } : chapterTitleVariants}
+          variants={
+            shouldReduceMotion
+              ? { hidden: { opacity: 0 }, visible: { opacity: 1 }, exit: { opacity: 0 } }
+              : chapterTitleVariants
+          }
           initial="hidden"
           animate="visible"
           exit="exit"
@@ -67,7 +71,7 @@ export function PhaseChapterBanner({
             alignment === 'left' && 'justify-start',
           )}
         >
-          <div className="relative overflow-hidden rounded-lg border border-white/15 bg-void/92 px-4 py-2.5 shadow-2xl backdrop-blur-xs">
+          <div className="relative overflow-hidden rounded-[3px] border border-white/18 bg-void/94 px-4 py-2 shadow-2xl backdrop-blur-xs">
             <motion.span
               initial={shouldReduceMotion ? { scaleX: 1 } : { scaleX: 0 }}
               animate={{ scaleX: 1 }}
@@ -76,16 +80,16 @@ export function PhaseChapterBanner({
               className={cn('absolute inset-x-0 bottom-0 h-[2px]', accentRule[accent])}
             />
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-baseline gap-3">
               <span
                 className={cn(
-                  'font-display text-xs font-bold tracking-[0.16em] tabular-nums',
+                  'font-display text-xs font-bold tracking-[0.14em] tabular-nums',
                   accentText[accent],
                 )}
               >
                 [ {indexLabel} ]
               </span>
-              <span className="font-display text-sm font-bold tracking-[0.1em] text-ink uppercase sm:text-base">
+              <span className="font-noir text-2xl font-bold leading-none tracking-[0.04em] text-ink uppercase sm:text-3xl">
                 {label}
               </span>
             </div>

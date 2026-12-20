@@ -13,10 +13,10 @@ const roleIcons: Record<RoleId, React.ReactNode> = {
   culprit: <Fingerprint className="h-4 w-4" aria-hidden="true" />,
 };
 
-const activeTabClasses: Record<'lime' | 'purple' | 'red', string> = {
-  lime: 'border-lime-neon bg-lime-neon/12 text-lime-neon',
-  purple: 'border-purple-electric bg-purple-electric/15 text-purple-bright',
-  red: 'border-red-alert bg-red-alert/15 text-red-bright',
+const activeTabUnderline: Record<'lime' | 'purple' | 'red', string> = {
+  lime: 'border-b-lime-neon text-lime-neon bg-lime-neon/6',
+  purple: 'border-b-purple-electric text-purple-bright bg-purple-electric/8',
+  red: 'border-b-red-alert text-red-bright bg-red-alert/8',
 };
 
 const labelTone: Record<'lime' | 'purple' | 'red', 'lime' | 'purple' | 'red'> = {
@@ -57,9 +57,9 @@ export function GamePreviewSection() {
   return (
     <section
       id="about"
-      className="scroll-mt-20 border-t border-white/8 bg-void-soft py-20 sm:py-24"
+      className="scroll-mt-20 border-t border-white/10 bg-void py-18 sm:py-24"
     >
-      <div className="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <motion.div
           variants={fadeUpVariants}
           initial="hidden"
@@ -68,19 +68,19 @@ export function GamePreviewSection() {
           className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
         >
           <div className="max-w-xl">
-            <p className="font-display text-xs font-bold tracking-[0.16em] text-purple-soft uppercase">
-              Game preview
+            <p className="font-display text-xs font-bold tracking-[0.16em] text-red-soft uppercase">
+              Game mode
             </p>
-            <h2 className="mt-2.5 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+            <h2 className="mt-2 font-noir text-4xl font-bold leading-[0.94] tracking-[0.02em] text-ink uppercase sm:text-6xl">
               WHO DID IT?
             </h2>
             <p className="mt-3 text-base leading-relaxed text-ink-muted">
-              See how an absurd incident collides with three secret roles. Use clicks or
-              Left/Right arrow keys to inspect each sample dossier.
+              An absurd incident hits the room. Three secret roles fight over 60 seconds.
+              Use clicks or arrow keys to inspect each sample dossier.
             </p>
           </div>
           <Badge tone="neutral" className="self-start sm:self-auto">
-            Illustrative preview only
+            Sample Case File
           </Badge>
         </motion.div>
 
@@ -89,31 +89,32 @@ export function GamePreviewSection() {
           initial="hidden"
           whileInView="visible"
           viewport={VIEWPORT_ONCE}
-          className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12"
+          className="mt-10 grid grid-cols-1 border border-white/12 bg-surface lg:grid-cols-12"
         >
-          {/* Incident docket with subtle corner reticles */}
-          <div className="relative flex flex-col justify-between rounded-2xl border border-red-alert/35 bg-surface p-6 sm:p-8 lg:col-span-5">
+          {/* Incident docket with subtle crimson corner hazard & brackets */}
+          <div className="relative flex flex-col justify-between overflow-hidden border-b border-white/12 p-6 sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r">
+            <div className="noir-hazard pointer-events-none absolute inset-x-0 top-0 h-2" aria-hidden="true" />
             <span
-              className="pointer-events-none absolute left-3 top-3 h-3 w-3 border-l-2 border-t-2 border-red-alert/70"
+              className="pointer-events-none absolute left-3 top-5 h-3 w-3 border-l-2 border-t-2 border-red-alert"
               aria-hidden="true"
             />
             <span
-              className="pointer-events-none absolute bottom-3 right-3 h-3 w-3 border-b-2 border-r-2 border-red-alert/70"
+              className="pointer-events-none absolute bottom-3 right-3 h-3 w-3 border-b-2 border-r-2 border-red-alert"
               aria-hidden="true"
             />
 
             <div>
-              <div className="flex items-center justify-between gap-3">
+              <div className="mt-2 flex items-center justify-between gap-3">
                 <Badge tone="red">
                   <AlertOctagon className="h-3.5 w-3.5" aria-hidden="true" />
                   Incident Report
                 </Badge>
-                <span className="font-display text-xs font-semibold tracking-wider text-ink-dim">
+                <span className="font-display text-xs font-bold tracking-[0.14em] text-ink-dim">
                   {SAMPLE_INCIDENT.caseNumber}
                 </span>
               </div>
 
-              <h3 className="mt-6 font-display text-2xl font-bold leading-tight tracking-tight text-ink sm:text-[1.75rem]">
+              <h3 className="mt-6 font-noir text-3xl font-bold leading-[1.02] tracking-[0.01em] text-ink uppercase sm:text-4xl">
                 &ldquo;{SAMPLE_INCIDENT.headline}&rdquo;
               </h3>
 
@@ -124,11 +125,11 @@ export function GamePreviewSection() {
 
             <dl className="mt-8 grid grid-cols-2 gap-4 border-t border-white/10 pt-5 text-xs">
               <div>
-                <dt className="text-ink-dim">Location</dt>
+                <dt className="font-display uppercase tracking-[0.08em] text-ink-dim">Location</dt>
                 <dd className="mt-1 font-medium text-ink">{SAMPLE_INCIDENT.location}</dd>
               </div>
               <div>
-                <dt className="text-ink-dim">Reported at</dt>
+                <dt className="font-display uppercase tracking-[0.08em] text-ink-dim">Reported</dt>
                 <dd className="mt-1 font-medium tabular-nums text-ink">
                   {SAMPLE_INCIDENT.timestamp}
                 </dd>
@@ -136,17 +137,17 @@ export function GamePreviewSection() {
             </dl>
           </div>
 
-          {/* Interactive role preview switcher with full roving keyboard tabs */}
-          <div className="flex flex-col rounded-2xl border border-white/10 bg-surface p-6 sm:p-8 lg:col-span-7">
+          {/* Interactive role briefing file with underlined tabs */}
+          <div className="flex flex-col p-6 sm:p-8 lg:col-span-7">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs font-medium text-ink-muted">
-                Sample role dossiers
+              <span className="font-display text-xs font-semibold tracking-[0.1em] text-ink-muted uppercase">
+                Secret Role Briefings
               </span>
-              <span className="text-xs text-ink-dim">Not live gameplay</span>
+              <span className="text-xs text-ink-dim">Illustrative preview</span>
             </div>
 
             <div
-              className="mt-4 grid grid-cols-3 gap-2.5"
+              className="mt-4 grid grid-cols-3 border-b border-white/12"
               role="tablist"
               aria-label="Sample game roles"
             >
@@ -168,10 +169,10 @@ export function GamePreviewSection() {
                     onClick={() => setSelectedRoleId(role.id)}
                     onKeyDown={(event) => handleTabKeyDown(event, index)}
                     className={cn(
-                      'pressable flex items-center justify-center gap-1.5 rounded-xl border px-2 py-3 font-display text-[11px] font-bold tracking-normal cursor-pointer sm:px-3 sm:text-sm sm:tracking-wider',
+                      'pressable flex min-h-[48px] items-center justify-center gap-1.5 border-b-2 px-2 py-3 font-display text-[11px] font-bold tracking-[0.04em] cursor-pointer sm:px-3 sm:text-xs sm:tracking-[0.1em]',
                       isActive
-                        ? activeTabClasses[role.accent]
-                        : 'border-white/10 bg-void text-ink-muted hover:border-white/25 hover:text-ink',
+                        ? activeTabUnderline[role.accent]
+                        : 'border-b-transparent text-ink-dim hover:text-ink',
                     )}
                   >
                     <span className="hidden sm:inline-flex">{roleIcons[role.id]}</span>
@@ -181,7 +182,7 @@ export function GamePreviewSection() {
               })}
             </div>
 
-            <div className="mt-6 flex-1 rounded-xl border border-white/10 bg-void p-5 sm:p-6">
+            <div className="mt-6 flex-1 bg-void-soft p-5 sm:p-6">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={activeRole.id}
@@ -195,7 +196,7 @@ export function GamePreviewSection() {
                 >
                   <div className="flex flex-wrap items-center gap-3">
                     <Badge tone={labelTone[activeRole.accent]}>{activeRole.label}</Badge>
-                    <span className="text-sm font-medium text-ink/90">
+                    <span className="font-display text-sm font-semibold text-ink/90">
                       {activeRole.summary}
                     </span>
                   </div>
@@ -211,8 +212,8 @@ export function GamePreviewSection() {
                   </p>
 
                   <div className="mt-5 border-t border-white/10 pt-4">
-                    <span className="text-xs font-medium text-ink-dim">
-                      Sample alibi submission
+                    <span className="font-display text-[11px] font-semibold tracking-[0.08em] text-ink-dim uppercase">
+                      Sample alibi
                     </span>
                     <p className="mt-1.5 font-display text-base font-medium text-ink">
                       {activeRole.sampleAlibi}
