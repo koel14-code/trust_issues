@@ -1,29 +1,56 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, KeyRound } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, KeyRound, Loader2, UserRound } from 'lucide-react';
 import { PageShell } from '../components/layout/PageShell';
-import { Button, buttonClassName } from '../components/ui/Button';
+import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
-import { PreviewBanner } from '../components/common/PreviewBanner';
+import { ApiClientError, joinRoom } from '../services/apiClient';
+import { isSupabaseConfigured } from '../services/supabaseClient';
 import { isValidRoomCodeFormat, normalizeRoomCode } from '../lib/roomCode';
 import { PREVIEW_ROOM_CODE, ROUTES } from '../constants/routes';
 
 export function JoinRoomPage() {
-  const [roomCode, setRoomCode] = useState('');
+  const [searchParams] = useSearchParams();
+  const initialCode = normalizeRoomCode(searchParams.get('code') ?? '');
+  const [roomCode, setRoomCode] = useState(initialCode);
+  const [displayName, setDisplayName] = useState('');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const cleaned = normalizeRoomCode(roomCode);
+    const cleanedCode = normalizeRoomCode(roomCode);
+    const cleanedName = displayName.trim();
 
-    if (!isValidRoomCodeFormat(cleaned)) {
-      setError('Enter 4 to 8 letters or numbers (for example: DEMO60).');
+    if (!isValidRoomCodeFormat(cleanedCode)) {
+      setError('Enter a valid room code (4 to 8 letters or numbers).');
+      return;
+    }
+
+    if (cleanedName.length < 2 || cleanedName.length > 24) {
+      setError('Enter a display name between 2 and 24 characters.');
       return;
     }
 
     setError(null);
-    navigate(ROUTES.room(cleaned));
+    setLoading(true);
+
+    try {
+      const { data } = await joinRoom({
+        roomCode: cleanedCode,
+        displayName: cleanedName,
+      });
+      navigate(ROUTES.room(data.roomCode));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(err.message);
+      } else {
+        setError('Could not join room. Check the code and make sure Edge Functions are deployed.');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -40,7 +67,9 @@ export function JoinRoomPage() {
 
           <div className="rounded-2xl border border-white/10 bg-surface p-6 sm:p-8">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Badge tone="purple">Route Placeholder</Badge>
+              <Badge tone={isSupabaseConfigured ? 'lime' : 'red'}>
+                {isSupabaseConfigured ? 'Live Multiplayer' : 'Supabase Missing'}
+              </Badge>
               <span className="text-xs font-medium text-ink-dim">/join</span>
             </div>
 
@@ -48,14 +77,8 @@ export function JoinRoomPage() {
               Join a room
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-              Enter a room code to preview the upcoming lobby route. Real room lookup and
-              live multiplayer joining will be connected in the next phase.
+              Enter your room code and a temporary display name to jump straight into the lobby.
             </p>
-
-            <PreviewBanner className="mt-5">
-              This form validates code format locally only — it does not connect to a
-              live server or check whether a room exists.
-            </PreviewBanner>
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
               <div>
@@ -78,31 +101,62 @@ export function JoinRoomPage() {
                     placeholder={PREVIEW_ROOM_CODE}
                     autoComplete="off"
                     spellCheck={false}
-                    className="h-12 w-full rounded-lg border border-white/15 bg-void pl-10 pr-4 font-display text-base font-bold tracking-[0.18em] text-white placeholder:text-ink-dim focus:border-lime-neon focus:outline-none"
+                    disabled={loading}
+                    className="h-12 w-full rounded-lg border border-white/15 bg-void pl-10 pr-4 font-display text-base font-bold tracking-[0.18em] text-white placeholder:text-ink-dim focus:border-lime-neon focus:outline-none disabled:opacity-50"
                   />
                 </div>
-                {error && (
-                  <p className="mt-2 text-xs font-medium text-red-alert" role="alert">
-                    {error}
-                  </p>
-                )}
               </div>
 
-              <div className="flex flex-col gap-2.5 sm:flex-row">
-                <Button type="submit" size="lg" className="flex-1">
-                  Preview Room Route
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-                <Link
-                  to={ROUTES.room(PREVIEW_ROOM_CODE)}
-                  className={buttonClassName({
-                    variant: 'secondary',
-                    size: 'lg',
-                  })}
+              <div>
+                <label
+                  htmlFor="join-display-name"
+                  className="block text-sm font-medium text-white"
                 >
-                  Use {PREVIEW_ROOM_CODE}
-                </Link>
+                  Display name
+                </label>
+                <div className="relative mt-2">
+                  <UserRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-dim" />
+                  <input
+                    id="join-display-name"
+                    type="text"
+                    value={displayName}
+                    onChange={(event) => {
+                      setDisplayName(event.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder="Dev"
+                    maxLength={24}
+                    autoComplete="nickname"
+                    disabled={loading}
+                    className="h-12 w-full rounded-lg border border-white/15 bg-void pl-10 pr-4 text-sm text-white placeholder:text-ink-dim focus:border-lime-neon focus:outline-none disabled:opacity-50"
+                  />
+                </div>
               </div>
+
+              {error && (
+                <p className="text-xs font-medium text-red-alert" role="alert">
+                  {error}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                disabled={loading || !isSupabaseConfigured}
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Joining...
+                  </>
+                ) : (
+                  <>
+                    Join Room
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </Button>
             </form>
           </div>
         </section>

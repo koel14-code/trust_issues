@@ -1,22 +1,32 @@
-# Planned Supabase Edge Functions
+# Supabase Edge Functions — Implemented Contracts
 
-> **Notice:** None of these functions are implemented yet. The folders exist to preserve the agreed architecture without adding fake or empty `index.ts` handlers.
+All Edge Functions validate temporary per-room session tokens against SHA-256 hashes in `public.room_players`, enforce authoritative server timestamps and phase order, and publish **only non-sensitive public events** to Supabase Realtime topic `room:<ROOM_CODE>`.
 
-## Endpoint Contracts (Planned)
+## Implemented Functions
 
-| Function | Caller | Auth / Identity | Primary Responsibility | Broadcast Event (Public Only) |
+| Function | Method | Auth / Identity | Primary Responsibility | Public Broadcast Event |
 | --- | --- | --- | --- | --- |
-| `create-room` | Host browser | None (zero-login) | Create temporary room + host player record; return room code + private host session token | None (new room) |
-| `join-room` | Player browser | None (zero-login) | Validate room code & open status; add player; return room snapshot + private player session token | `player_joined` (non-sensitive display info only) |
-| `start-game` | Host browser | Host session token | Validate min players, select incident, create round, assign secret roles & Detective clue, set phase timers | `phase_changed` (`role-reveal`, **no roles included**) |
-| `submit-alibi` | Player browser | Player session token | Validate phase window & text length; persist alibi | `alibi_count_updated` (or public alibi text once phase flips) |
-| `submit-vote` | Player browser | Player session token | Validate voting phase & target; enforce single vote via DB unique constraint | `vote_count_updated` (`voted / total`, **no target leaked early**) |
-| `reveal-results` | Host / timer trigger | Player session token | Verify voting finished, tally votes, expose culprit & full breakdown, update round status | `results_revealed` (public verdict payload) |
+| `create-room` | `POST` | None (zero-login) | Lazy cleanup, generate unique room code, create room + host player, return one-time `sessionToken` | None |
+| `join-room` | `POST` | None (zero-login) | Validate room code/status (`waiting`)/capacity (`<= 10`)/unique name, add player, return `sessionToken` | `player_joined` |
+| `get-room-state` | `POST` | Player session token | Sync & advance phase clock authoritatively; return public snapshot + **only caller's secret role/clue** | `phase_changed` / `results_revealed` (if crossed boundary) |
+| `leave-room` | `POST` | Player session token | Remove player (or mark disconnected mid-round), transfer host if needed, delete empty waiting room | `player_left`, `host_changed`, or `room_expired` |
+| `start-game` | `POST` | Host session token | Validate `3–10` players, pick random incident, lock participants, CSPRNG-assign roles, start 60s clock | `phase_changed` (`role-reveal`, **no roles**) |
+| `submit-alibi` | `POST` | Player session token | Validate phase (`alibi-submission`), deadline, bounds (`1–180`), participant, one-per-player; early-advance when all submitted | `alibi_count_updated` (+ `phase_changed` if all in) |
+| `submit-vote` | `POST` | Player session token | Validate phase (`voting`), deadline, no self-vote, no duplicate vote (code + DB constraint); early-finalize when all voted | `vote_count_updated` (+ `results_revealed` if all in) |
+| `reveal-results` | `POST` | Player session token | Verify voting finished, idempotently tally votes & persist `result_summary` | `results_revealed` |
+| `play-again` | `POST` | Host session token | Reset finished room back to `waiting` lobby (keeps players) | `room_reset` |
+| `cleanup-rooms` | `POST` | `x-cleanup-secret` or `service_role` | Run `public.cleanup_expired_rooms()` RPC | None |
 
-### Private Data Delivery (Reconnects & Role Reveal)
+## Passing the Session Token
 
-Because public Broadcast channels are readable by every player in the room:
+Functions accept the temporary per-room token via either:
+- HTTP header `x-session-token: <token>` (preferred — used by `frontend/src/services/apiClient.ts`)
+- JSON body field `sessionToken`
 
-- **Never** send `role` or `privateClue` through a public room Broadcast event.
-- After `phase_changed` signals `role-reveal`, each client calls a player-authenticated HTTPS endpoint (e.g., an added `get-room-state` or scoped read path) using its own per-room session token to retrieve **only its own** secret role and Detective clue alongside the current public room snapshot.
-- That same snapshot endpoint handles **reconnecting players** who refresh mid-round.
+## Secret Role Privacy Guarantee
+
+- `round_roles` is never queried for public broadcasts or returned wholesale.
+- After `phase_changed` broadcasts `role-reveal`, each non-host client calls `get-room-state` with its own session token to retrieve **only its own** `role` and `privateClue`.
+- Detective clues are stripped from `incident` payloads until `results_revealed`.
+- Alibi text is withheld until `investigation`.
+- Individual votes are withheld until `final-reveal`.

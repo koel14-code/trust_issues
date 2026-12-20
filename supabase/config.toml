@@ -1,0 +1,35 @@
+# Supabase Cloud CLI configuration for TRUST ISSUES
+# Zero-login game rooms use custom per-room session tokens instead of Supabase Auth JWTs,
+# so `verify_jwt` is intentionally disabled for all game Edge Functions.
+
+project_id = "mvqjioeyfhnnlzbqkyxx"
+
+[functions.create-room]
+verify_jwt = false
+
+[functions.join-room]
+verify_jwt = false
+
+[functions.get-room-state]
+verify_jwt = false
+
+[functions.leave-room]
+verify_jwt = false
+
+[functions.start-game]
+verify_jwt = false
+
+[functions.submit-alibi]
+verify_jwt = false
+
+[functions.submit-vote]
+verify_jwt = false
+
+[functions.reveal-results]
+verify_jwt = false
+
+[functions.play-again]
+verify_jwt = false
+
+[functions.cleanup-rooms]
+verify_jwt = false
