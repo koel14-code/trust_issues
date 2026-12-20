@@ -9,21 +9,21 @@ export function BrandMark({ compact = false, className }: BrandMarkProps) {
   return (
     <span className={cn('inline-flex items-center gap-2.5 select-none', className)}>
       <span
-        className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-lime-neon/45 bg-void"
+        className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-[3px] border border-red-alert/65 bg-void-soft"
         aria-hidden="true"
       >
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
           <path
-            d="M5 7h14M12 7v11"
-            stroke="#C8FF00"
-            strokeWidth="2.6"
+            d="M4.5 7h15M12 7v11"
+            stroke="#F4F3EF"
+            strokeWidth="2.5"
             strokeLinecap="square"
           />
-          <circle cx="18.25" cy="17.25" r="2.25" fill="#FF4057" />
+          <circle cx="18.2" cy="17.2" r="2.4" fill="#E8233C" />
         </svg>
       </span>
       {!compact && (
-        <span className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
+        <span className="font-noir text-2xl font-bold leading-none tracking-[0.06em] text-ink uppercase">
           TRUST ISSUES
         </span>
       )}

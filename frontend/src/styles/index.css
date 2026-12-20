@@ -1,35 +1,69 @@
 @import "tailwindcss";
 
 @theme {
-  --color-void: #080808;
-  --color-surface: #151515;
-  --color-surface-elevated: #1c1c1e;
-  --color-lime-neon: #c8ff00;
-  --color-purple-electric: #9b5cff;
-  --color-red-alert: #ff4057;
-  --color-ink: #ffffff;
-  --color-ink-muted: #9e9ea7;
-  --color-ink-dim: #6f6f78;
+  /* Deep noir canvas & dossier surfaces */
+  --color-void: #050506;
+  --color-void-soft: #0b0b0d;
+  --color-stage: #0d0d10;
+  --color-surface: #121216;
+  --color-surface-elevated: #19191f;
 
+  /* Crimson primary dramatic accent (AA+ text tints included) */
+  --color-red-alert: #e8233c;
+  --color-red-deep: #6b0b19;
+  --color-red-soft: #ff5c72;
+  --color-red-bright: #ff8596;
+
+  /* Rationed signal lime (safe / ready / innocent / visor / focus) */
+  --color-lime-neon: #c8ff00;
+  --color-lime-hover: #d8ff4d;
+
+  /* Detective / encrypted private intel channel only */
+  --color-purple-electric: #9b5cff;
+  --color-purple-soft: #c8a6ff;
+  --color-purple-bright: #e1d2ff;
+
+  /* Warm bone ink scale (verified WCAG AA+ on #050506 and #121216) */
+  --color-ink: #f4f3ef;
+  --color-ink-muted: #a9a9b3;
+  --color-ink-dim: #8a8a96;
+
+  /* Typography hierarchy */
+  --font-noir: "Barlow Condensed", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 :root {
   color-scheme: dark;
-  --bg-void: #080808;
-  --bg-surface: #151515;
+  --bg-void: #050506;
+  --bg-void-soft: #0b0b0d;
+  --bg-stage: #0d0d10;
+  --bg-surface: #121216;
+  --bg-surface-elevated: #19191f;
+
+  --accent-crimson: #e8233c;
+  --accent-crimson-hi: #ff5c72;
+  --accent-crimson-deep: #6b0b19;
+  --accent-red: #e8233c;
   --accent-lime: #c8ff00;
   --accent-purple: #9b5cff;
-  --accent-red: #ff4057;
-  --border-hairline: rgba(255, 255, 255, 0.09);
+
+  --ink-primary: #f4f3ef;
+  --ink-muted: #a9a9b3;
+  --ink-dim: #8a8a96;
+
+  --border-hairline: rgba(244, 243, 239, 0.09);
+  --border-strong: rgba(244, 243, 239, 0.22);
+
   --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-smooth: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @layer base {
   html {
     background-color: var(--bg-void);
-    color: #ffffff;
+    color: var(--ink-primary);
     font-family: var(--font-sans);
     scroll-behavior: smooth;
     overflow-x: clip;
@@ -37,7 +71,7 @@
 
   body {
     background-color: var(--bg-void);
-    color: #ffffff;
+    color: var(--ink-primary);
     min-height: 100svh;
     overflow-x: clip;
   }
@@ -50,40 +84,258 @@
   }
 
   ::selection {
-    background-color: #c8ff00;
-    color: #080808;
+    background-color: var(--accent-crimson);
+    color: var(--ink-primary);
   }
 
   :focus-visible {
-    outline: 2px solid #c8ff00;
+    outline: 2px solid var(--accent-lime);
     outline-offset: 3px;
   }
 }
 
-/* Subtle architectural grid texture for the game stage canvas */
+/* Architectural hairline grid for investigation canvases */
 .stage-grid {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  background-size: 48px 48px;
+    linear-gradient(to right, rgba(244, 243, 239, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(244, 243, 239, 0.032) 1px, transparent 1px);
+  background-size: 56px 56px;
 }
 
-/* Crisp tabular numerals for countdowns */
+/* Subtle procedural SVG film grain overlay (pure CSS data URI, zero network fetches) */
+.noir-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 220px 220px;
+}
+
+/* Crisp crimson diagonal caution stripe texture for classified stamps */
+.noir-hazard {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(232, 35, 60, 0.14),
+    rgba(232, 35, 60, 0.14) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+}
+
+/* Sharp dossier corner brackets helper */
+.dossier-frame {
+  position: relative;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Tactile button press transition */
 .pressable {
   transition:
-    transform 150ms var(--ease-out-expo),
-    background-color 180ms ease,
-    border-color 180ms ease,
-    color 180ms ease;
+    transform 140ms var(--ease-out-expo),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 180ms ease;
 }
 
 .pressable:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.975);
+}
+
+/* Rare GPU-composited ambient drift for interrogation grids */
+@keyframes grid-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(20px, 12px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ambient-grid-drift {
+  animation: grid-drift 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes subtle-pulse-ring {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.045);
+  }
+}
+
+.reticle-pulse {
+  animation: subtle-pulse-ring 2.2s ease-in-out infinite;
+}
+
+@keyframes lobby-scan {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translateY(340%);
+    opacity: 0;
+  }
+}
+
+.scanline-sweep {
+  animation: lobby-scan 7s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes noir-progress-scan {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.noir-scan-bar {
+  animation: noir-progress-scan 1.45s var(--ease-in-out-smooth) infinite;
+  will-change: transform;
+}
+
+/* One-shot subtle clip-path micro-glitch for dramatic noir reveal beats */
+@keyframes glitch-slice-a {
+  0% {
+    opacity: 0.85;
+    transform: translate3d(-4px, 0, 0);
+    clip-path: inset(12% 0 68% 0);
+  }
+  25% {
+    transform: translate3d(3px, 0, 0);
+    clip-path: inset(52% 0 22% 0);
+  }
+  50% {
+    transform: translate3d(-2px, 0, 0);
+    clip-path: inset(76% 0 8% 0);
+  }
+  75% {
+    transform: translate3d(2px, 0, 0);
+    clip-path: inset(26% 0 54% 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+@keyframes glitch-slice-b {
+  0% {
+    opacity: 0.7;
+    transform: translate3d(4px, 0, 0);
+    clip-path: inset(60% 0 14% 0);
+  }
+  30% {
+    transform: translate3d(-3px, 0, 0);
+    clip-path: inset(18% 0 60% 0);
+  }
+  65% {
+    transform: translate3d(2px, 0, 0);
+    clip-path: inset(40% 0 38% 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+    clip-path: inset(100% 0 0 0);
+  }
+}
+
+.glitch-layer-crimson {
+  animation: glitch-slice-a 380ms steps(2, end) forwards;
+  will-change: transform, opacity, clip-path;
+}
+
+.glitch-layer-signal {
+  animation: glitch-slice-b 340ms steps(2, end) 40ms forwards;
+  will-change: transform, opacity, clip-path;
+}
+
+/* Subtle GPU-composited crime-board atmosphere keyframes */
+@keyframes lamp-drift {
+  0%,
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(5%, 3%, 0) scale(1.06);
+    opacity: 0.95;
+  }
+}
+
+.crime-lamp-drift {
+  animation: lamp-drift 20s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes string-pulse {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+.crime-string-pulse {
+  animation: string-pulse 9s ease-in-out infinite;
+  will-change: opacity;
+}
+
+@keyframes pin-glint {
+  0%,
+  78%,
+  100% {
+    opacity: 0.25;
+    transform: scale(1);
+  }
+  88% {
+    opacity: 0.9;
+    transform: scale(1.55);
+  }
+}
+
+.crime-pin-glint {
+  animation: pin-glint 8.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes mote-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.14;
+  }
+  50% {
+    transform: translate3d(12px, -18px, 0);
+    opacity: 0.36;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.14;
+  }
+}
+
+.crime-mote {
+  animation: mote-drift 16s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -93,5 +345,32 @@
 
   .pressable:active:not(:disabled) {
     transform: none;
+  }
+
+  .ambient-grid-drift,
+  .reticle-pulse,
+  .scanline-sweep,
+  .noir-scan-bar,
+  .glitch-layer-crimson,
+  .glitch-layer-signal,
+  .crime-lamp-drift,
+  .crime-string-pulse,
+  .crime-pin-glint,
+  .crime-mote {
+    animation: none;
+    opacity: 0;
+  }
+
+  .ambient-grid-drift,
+  .reticle-pulse {
+    opacity: 0.45;
+  }
+
+  .crime-lamp-drift {
+    opacity: 0.72;
+  }
+
+  .crime-string-pulse {
+    opacity: 0.5;
   }
 }
