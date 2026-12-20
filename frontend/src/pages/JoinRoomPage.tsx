@@ -129,7 +129,7 @@ export function JoinRoomPage() {
       />
 
       {/* Minimal top chrome */}
-      <header className="relative z-20 mx-auto flex h-16 w-full max-w-6xl shrink-0 items-center justify-between px-4 sm:px-6 lg:px-8">
+      <header className="relative z-20 mx-auto flex h-[calc(4rem+env(safe-area-inset-top))] w-full max-w-6xl shrink-0 items-center justify-between px-4 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8">
         <Link
           to={ROUTES.HOME}
           className="inline-flex min-h-[40px] items-center gap-2 font-display text-xs font-semibold tracking-[0.12em] text-ink-muted uppercase transition-colors hover:text-ink"
@@ -156,7 +156,7 @@ export function JoinRoomPage() {
       {/* Transparent floating form over the active investigation wall */}
       <main
         id="main-content"
-        className="relative z-20 flex flex-1 flex-col items-center justify-center px-5 pb-16 pt-6 sm:px-8"
+        className="relative z-20 flex flex-1 flex-col items-center justify-center px-5 pb-[calc(4rem+env(safe-area-inset-bottom))] pt-6 sm:px-8 sm:pb-16"
       >
         <motion.div
           initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 12, scale: 0.985 }}
@@ -322,7 +322,7 @@ export function JoinRoomPage() {
                   spellCheck={false}
                   disabled={loading || Boolean(enteredCaseCode)}
                   aria-describedby={codeHintId}
-                  className="relative h-14 w-full bg-transparent px-0 font-noir text-4xl font-bold tracking-[0.28em] text-[#f4f3ef] uppercase placeholder:text-ink-dim/40 transition-colors focus:outline-none disabled:opacity-50"
+                  className="relative h-14 w-full bg-transparent px-0 font-noir text-[clamp(1.65rem,8.8vw,2.25rem)] font-bold tracking-[0.16em] text-[#f4f3ef] uppercase placeholder:text-ink-dim/40 transition-colors focus:outline-none disabled:opacity-50 sm:text-4xl sm:tracking-[0.28em]"
                 />
               </div>
 
